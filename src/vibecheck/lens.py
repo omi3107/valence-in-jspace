@@ -66,6 +66,17 @@ def _is_layer_key(k) -> bool:
     return isinstance(k, int) or (isinstance(k, str) and k.isdigit())
 
 
+def _is_jlens_layout(raw) -> bool:
+    """`anthropics/jacobian-lens` `JacobianLens.save` layout (commit 581d398):
+    {"J": {layer: [d, d]}, "n_prompts", "source_layers", "d_model"}."""
+    return isinstance(raw, dict) and isinstance(raw.get("J"), dict)
+
+
+def _layer_dict(raw):
+    """The {layer: tensor} part of a lens file: the file itself, or its "J" entry."""
+    return raw["J"] if _is_jlens_layout(raw) else raw
+
+
 def inspect_lens_file(path) -> dict:
     """Structure check: describe a lens file without the model (spec 04, test 17).
 
@@ -81,12 +92,19 @@ def inspect_lens_file(path) -> dict:
         else:
             other[name] = _plain(v)
     keys = [str(k) for k in raw] if isinstance(raw, dict) else []
-    layer_keys = sorted(int(k) for k in raw if _is_layer_key(k)) if isinstance(raw, dict) else []
+    layers = _layer_dict(raw)
+    layer_keys = sorted(int(k) for k in layers if _is_layer_key(k)) if isinstance(layers, dict) else []
     return {"keys": keys, "tensors": tensors, "other": other, "layers": layer_keys or None}
 
 
-def _layer_map(raw) -> dict[int, torch.Tensor]:
-    """Known layout: {layer_index: tensor}, keys as ints or digit strings."""
+def _layer_map(raw, d_model: int) -> dict[int, torch.Tensor]:
+    """Known layouts: {layer_index: tensor} (keys ints or digit strings), or the
+    jacobian-lens repo's {"J": {layer_index: tensor}, ..., "d_model"}."""
+    if _is_jlens_layout(raw):
+        meta_d = raw.get("d_model")
+        if meta_d is not None and meta_d != d_model:
+            raise LensError(f"lens file says d_model={meta_d}, the model has d_model={d_model}")
+        raw = raw["J"]
     ok = (
         isinstance(raw, dict)
         and raw
@@ -116,8 +134,9 @@ class Lens:
     Form B: one lens-vector matrix W_U J_l [V, d] per layer.
     """
 
-    def __init__(self, per_layer: dict[int, torch.Tensor], form: str, unembed: torch.Tensor, norm):
+    def __init__(self, per_layer: dict[int, torch.Tensor], form: str, unembed: torch.Tensor, norm, path=None):
         self._per_layer = per_layer
+        self.path = path  # the file it came from (pilot P3 records its structure); None for identity
         self.form = form
         self._w_u = unembed
         self._norm = norm
@@ -127,7 +146,7 @@ class Lens:
     def from_file(cls, path, *, unembed: torch.Tensor, norm, n_layers: int) -> "Lens":
         raw = _load_safe(Path(path))
         vocab, d_model = unembed.shape
-        per_layer = _layer_map(raw)
+        per_layer = _layer_map(raw, d_model)
         forms = set()
         for layer, t in per_layer.items():
             if not 0 <= layer < n_layers:
@@ -135,7 +154,7 @@ class Lens:
             forms.add(_form_of(f"layer {layer}", t, vocab, d_model))
         if len(forms) != 1:
             raise LensError(f"mixed lens forms across layers: {sorted(forms)}")
-        return cls(per_layer, forms.pop(), unembed, norm)
+        return cls(per_layer, forms.pop(), unembed, norm, path=Path(path))
 
     @classmethod
     def identity(cls, *, unembed: torch.Tensor, norm, n_layers: int, layers=None) -> "Lens":

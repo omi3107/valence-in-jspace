@@ -198,3 +198,43 @@ def test_layer_out_of_range_raises(model, tmp_path):
 
     with pytest.raises(LensError, match="layer"):
         make_lens(model, path)
+
+
+# ---- T11: the anthropics/jacobian-lens file layout ------------------------------
+def _jlens_file(path, jac):
+    """What `JacobianLens.save` writes (jacobian-lens @ 581d398): J per source layer + metadata."""
+    torch.save({"J": {k: v.half() for k, v in jac.items()}, "n_prompts": 100,
+                "source_layers": sorted(jac), "d_model": D}, path)
+
+
+def test_jacobian_lens_repo_file_loads_as_form_a_and_keeps_its_path(model, tmp_path):
+    torch.manual_seed(2)
+    jac = {0: torch.randn(D, D), 3: torch.randn(D, D)}
+    path = tmp_path / "jacobian_lens.pt"
+    _jlens_file(path, jac)
+
+    lens = make_lens(model, path)
+
+    assert lens.form == "A" and lens.layers == [0, 3]
+    assert lens.path == path
+    w_u = model.lm_head.weight.detach()
+    torch.testing.assert_close(lens.vectors(3), w_u @ jac[3].half().float())
+
+
+def test_structure_check_finds_layers_inside_a_jacobian_lens_repo_file(tmp_path):
+    path = tmp_path / "jacobian_lens.pt"
+    _jlens_file(path, {1: torch.zeros(D, D), 2: torch.zeros(D, D)})
+
+    info = inspect_lens_file(path)
+
+    assert info["layers"] == [1, 2]
+    assert info["other"]["n_prompts"] == 100 and info["other"]["d_model"] == D
+    assert info["tensors"]["J.1"] == {"dtype": "float16", "shape": [D, D]}
+
+
+def test_jacobian_lens_file_with_wrong_d_model_metadata_raises(model, tmp_path):
+    path = tmp_path / "jacobian_lens.pt"
+    torch.save({"J": {0: torch.zeros(D, D)}, "n_prompts": 1, "source_layers": [0], "d_model": D + 1}, path)
+
+    with pytest.raises(LensError, match="d_model"):
+        make_lens(model, path)
