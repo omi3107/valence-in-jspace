@@ -32,7 +32,7 @@ def make(tmp_path, frozen: bool):
     return cfg, Store(tmp_path / f"results-{frozen}", cfg)
 
 
-REAL_STAGES = {"fit_lens": "report.json", "pilot": "report.json", "data": "manifest.json", "h1": "report.json", "h2": "report.json", "h3": "report.json", "analysis": "results.json"}  # stages already replaced by their ticket -> artifact to check
+REAL_STAGES = {"download": "manifest.json", "fit_lens": "report.json", "pilot": "report.json", "data": "manifest.json", "h1": "report.json", "h2": "report.json", "h3": "report.json", "analysis": "results.json"}  # stages already replaced by their ticket -> artifact to check
 
 
 def dev_config_frozen(tmp_path):
@@ -89,7 +89,7 @@ def assert_artifact_schemas(store):
         assert store.path("analysis", f).exists(), f
 
 
-def test_pipeline_smoke_every_stage_runs_in_order_and_writes_its_artifact(tmp_path, monkeypatch):
+def test_pipeline_smoke_every_stage_runs_in_order_and_writes_its_artifact(tmp_path, monkeypatch, offline_download):
     from conftest import make_tiny_model, make_tiny_tokenizer
     from test_fit_lens import fake_fitter
 
@@ -115,7 +115,7 @@ def test_pipeline_smoke_every_stage_runs_in_order_and_writes_its_artifact(tmp_pa
     assert STAGES == ("download", "fit_lens", "pilot", "data", "h1", "h2", "h3", "analysis")
 
 
-def test_download_and_pilot_run_unfrozen(tmp_path, backend):
+def test_download_and_pilot_run_unfrozen(tmp_path, backend, offline_download):
     from vibecheck.lens import Lens
 
     cfg, store = make(tmp_path, frozen=False)
@@ -156,12 +156,12 @@ def test_unknown_stage_is_refused(tmp_path):
         run_stage("h4", cfg, store)
 
 
-def test_command_line_runs_exactly_one_stage(tmp_path):
+def test_command_line_runs_exactly_one_stage(tmp_path, offline_download):
     from vibecheck.runner import main
 
     cfg_path = tmp_path / "c.toml"
     cfg_path.write_text(DEV.format(frozen="false"), encoding="utf-8")
     main(["--stage", "download", "--config", str(cfg_path), "--root", str(tmp_path / "out")])
     run_dir = tmp_path / "out" / "dev-smoke"
-    assert (run_dir / "download" / "stub.json").exists()
+    assert (run_dir / "download" / "manifest.json").exists()
     assert not (run_dir / "pilot").exists()

@@ -176,7 +176,7 @@ def _setup(tmp_path, mode="dev", min_recall=0.5):
     path.write_bytes(CONFIG.format(mode=mode, model=model, dtype=dtype, min_recall=min_recall).encode("utf-8"))
     cfg = load_config(path)
     store = Store(tmp_path / "results", cfg)
-    store.save_json("download", "stub", {"stub": True})
+    store.save_json("download", "manifest", {"model_id": "test", "revision": None, "files": {}, "total_bytes": 0})
     return cfg, store
 
 

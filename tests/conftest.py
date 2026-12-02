@@ -73,3 +73,13 @@ def backend(tiny_model, tiny_tokenizer):
     from vibecheck.backend import Backend
 
     return Backend(tiny_model, tiny_tokenizer)
+
+
+@pytest.fixture
+def offline_download(monkeypatch, tmp_path):
+    """Stage `download` without network: a fake HF snapshot folder (snapshots/<sha>/files)."""
+    snap = tmp_path / "fake-hub" / "snapshots" / "fakesha"
+    snap.mkdir(parents=True)
+    (snap / "config.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr("vibecheck.stages.download.snapshot_download", lambda **kw: str(snap))
+    return snap

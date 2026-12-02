@@ -44,7 +44,7 @@ ALLOWED: dict[str, set[str]] = {
     "generation": {"greedy"},
     "store": {"root"},
     "lens": {"kind", "repo_id", "filename", "revision", "layers", "hook", "fit_repo_commit",
-             "fit_n_prompts", "fit_max_seq_len", "fit_dim_batch"},  # fit_*: dev stage fit_lens (T11)
+             "fit_n_prompts", "fit_max_seq_len", "fit_dim_batch", "fit_run_id"},  # fit_*: dev stage fit_lens (T11)
     "band": {"start", "end", "ablate_layers", "min_recall"},
     "pilot": {"min_hook_agreement", "min_swap_success"},
     "data": {

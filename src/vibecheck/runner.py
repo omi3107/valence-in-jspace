@@ -41,7 +41,13 @@ def main(argv: list[str] | None = None) -> None:
 
     config = load_config(args.config)
     root = args.root or Path(config.get("store", {}).get("root", "results"))
-    run_stage(args.stage, config, Store(root, config))
+    store = Store(root, config)
+    from vibecheck import setup  # builds only what the stage needs (no model for download/analysis)
+
+    need_backend, need_lens = setup.needs(args.stage)
+    backend = setup.build_backend(config) if need_backend else None
+    lens = setup.build_lens(config, backend, store) if need_lens else None
+    run_stage(args.stage, config, store, backend=backend, lens=lens)
 
 
 if __name__ == "__main__":

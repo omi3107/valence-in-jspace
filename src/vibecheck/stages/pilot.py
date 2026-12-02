@@ -64,7 +64,7 @@ class _Checks:
 
 
 def run(backend, lens, config, store) -> None:
-    store.load_json("download", "stub")  # upstream (download is still a stub; T11/T12 change it)
+    store.load_json("download", "manifest")  # upstream: run order
     if backend is None:
         raise ValueError("the pilot stage needs a backend (the caller builds it)")
     if lens is None:

@@ -30,9 +30,10 @@ def _write_bytes_text(path: Path, text: str) -> None:
 
 
 class Store:
-    def __init__(self, root: str | Path, config: Config):
+    def __init__(self, root: str | Path, config: Config, run_id: str | None = None):
+        """`run_id` overrides the config's only to READ another run's files (e.g. the pre-freeze lens)."""
         self.config = config
-        self.run_dir = Path(root) / config["run"]["run_id"]
+        self.run_dir = Path(root) / (run_id or config["run"]["run_id"])
 
     # ---- run-folder lock -------------------------------------------------
     def _claim_run_dir(self) -> None:
