@@ -62,6 +62,34 @@ def test_a_local_file_with_different_content_is_never_overwritten(tmp_path):
     assert (local / "report.json").read_bytes() == b"older result"
 
 
+def test_a_jsonl_log_that_only_grew_on_the_runtime_is_updated(tmp_path):
+    """devrun/timings.jsonl gets one line per stage, so each stage zip carries a longer copy."""
+    run = make_run(tmp_path / "runtime")
+    (run / "devrun").mkdir()
+    log = run / "devrun" / "timings.jsonl"
+    log.write_bytes(b'{"stage": "download"}\n')
+    sync.unpack(sync.pack(run, tmp_path / "a.zip"), tmp_path / "project")
+    log.write_bytes(b'{"stage": "download"}\n{"stage": "fit_lens"}\n')
+
+    sync.unpack(sync.pack(run, tmp_path / "b.zip"), tmp_path / "project")
+
+    dest = tmp_path / "project" / "dev-001"
+    assert (dest / "devrun" / "timings.jsonl").read_bytes().count(b"\n") == 2
+    assert sync.verify(dest) == []
+
+
+def test_a_jsonl_log_that_changed_old_lines_is_still_refused(tmp_path):
+    run = make_run(tmp_path / "runtime")
+    (run / "devrun").mkdir()
+    log = run / "devrun" / "timings.jsonl"
+    log.write_bytes(b'{"stage": "download"}\n')
+    sync.unpack(sync.pack(run, tmp_path / "a.zip"), tmp_path / "project")
+    log.write_bytes(b'{"stage": "EDITED"}\n{"stage": "fit_lens"}\n')
+
+    with pytest.raises(sync.HashMismatch, match="already exists"):
+        sync.unpack(sync.pack(run, tmp_path / "b.zip"), tmp_path / "project")
+
+
 def test_unpacking_the_same_zip_twice_is_fine(tmp_path):
     z = sync.pack(make_run(tmp_path / "runtime"), tmp_path / "out.zip")
     sync.unpack(z, tmp_path / "project")

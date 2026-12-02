@@ -53,6 +53,11 @@ def _safe_rel(rel: str) -> str:
     return rel
 
 
+def _grew(local: Path, rel: str, blob: bytes) -> bool:
+    """An append-only .jsonl log (e.g. devrun/timings.jsonl) whose old lines are unchanged."""
+    return rel.endswith(".jsonl") and blob.startswith(local.read_bytes())
+
+
 def unpack(zip_path, results_root) -> dict:
     results_root = Path(results_root)
     with zipfile.ZipFile(zip_path) as z:
@@ -75,7 +80,7 @@ def unpack(zip_path, results_root) -> dict:
         if _sha(blob) != manifest[rel]:
             raise HashMismatch(f"{rel}: sha256 doesn't match the manifest (corrupted transfer?)")
         local = dest / rel
-        if local.exists() and _sha(local.read_bytes()) != manifest[rel]:
+        if local.exists() and _sha(local.read_bytes()) != manifest[rel] and not _grew(local, rel, blob):
             raise HashMismatch(f"{local} already exists with different content; use a new run_id or move it")
     for rel, blob in data.items():
         out = dest / rel
