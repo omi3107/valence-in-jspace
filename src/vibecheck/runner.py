@@ -15,11 +15,11 @@ from pathlib import Path
 from vibecheck.config import Config, load_config, require_frozen
 from vibecheck.store import Store
 
-# Run order (overview §6). `fit_lens` (dev only) is added in T11.
-STAGES: tuple[str, ...] = ("download", "pilot", "data", "h1", "h2", "h3", "analysis")
+# Run order (overview §6). `fit_lens` is dev only (T11): the main run skips it.
+STAGES: tuple[str, ...] = ("download", "fit_lens", "pilot", "data", "h1", "h2", "h3", "analysis")
 
 # Only these may run before the researcher freezes the config.
-UNFROZEN_OK = frozenset({"download", "pilot"})
+UNFROZEN_OK = frozenset({"download", "fit_lens", "pilot"})
 
 
 def run_stage(name: str, config: Config, store: Store, backend=None, lens=None) -> None:

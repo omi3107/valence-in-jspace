@@ -97,6 +97,14 @@ class Store:
         self._write_meta(stage, filename)
         return path
 
+    # ---- any other file a library writes itself (e.g. a jacobian-lens .pt) ----------
+    def save_with(self, stage: str, filename: str, write) -> Path:
+        """`write(path)` creates the file; the store claims the run folder and adds the sidecar."""
+        path = self._prepare(stage, filename)
+        write(path)
+        self._write_meta(stage, filename)
+        return path
+
     # ---- tensors (safetensors; torch imported lazily so config/JSON work without it) ----
     def save_tensors(self, stage: str, name: str, tensors: dict) -> Path:
         from safetensors.torch import save_file

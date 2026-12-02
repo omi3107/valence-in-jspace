@@ -32,7 +32,7 @@ def make(tmp_path, frozen: bool):
     return cfg, Store(tmp_path / f"results-{frozen}", cfg)
 
 
-REAL_STAGES = {"pilot": "report.json", "data": "manifest.json", "h1": "report.json", "h2": "report.json", "h3": "report.json", "analysis": "results.json"}  # stages already replaced by their ticket -> artifact to check
+REAL_STAGES = {"fit_lens": "report.json", "pilot": "report.json", "data": "manifest.json", "h1": "report.json", "h2": "report.json", "h3": "report.json", "analysis": "results.json"}  # stages already replaced by their ticket -> artifact to check
 
 
 def dev_config_frozen(tmp_path):
@@ -89,8 +89,11 @@ def assert_artifact_schemas(store):
         assert store.path("analysis", f).exists(), f
 
 
-def test_pipeline_smoke_every_stage_runs_in_order_and_writes_its_artifact(tmp_path):
+def test_pipeline_smoke_every_stage_runs_in_order_and_writes_its_artifact(tmp_path, monkeypatch):
     from conftest import make_tiny_model, make_tiny_tokenizer
+    from test_fit_lens import fake_fitter
+
+    monkeypatch.setattr("vibecheck.stages.fit_lens.jlens_fitter", fake_fitter())  # jlens needs a GPU
 
     from vibecheck.backend import Backend
     from vibecheck.lens import Lens
@@ -109,7 +112,7 @@ def test_pipeline_smoke_every_stage_runs_in_order_and_writes_its_artifact(tmp_pa
     assert_artifact_schemas(store)
     assert store.load_json("data", "manifest")["sets"]["desk_chats"]["n_rows"] == 8 * 3 * 3
     assert store.load_json("analysis", "results")["banner"] == "DEV RUN: not a result"
-    assert STAGES == ("download", "pilot", "data", "h1", "h2", "h3", "analysis")
+    assert STAGES == ("download", "fit_lens", "pilot", "data", "h1", "h2", "h3", "analysis")
 
 
 def test_download_and_pilot_run_unfrozen(tmp_path, backend):
@@ -120,6 +123,18 @@ def test_download_and_pilot_run_unfrozen(tmp_path, backend):
     run_stage("download", cfg, store)
     run_stage("pilot", cfg, store, backend=backend, lens=lens)  # dev: failed checks are warnings
     assert store.path("pilot", "report.json").exists()
+
+
+def test_fit_lens_runs_unfrozen_through_the_runner(tmp_path, backend, monkeypatch):
+    from test_fit_lens import DEV, fake_fitter
+
+    monkeypatch.setattr("vibecheck.stages.fit_lens.jlens_fitter", fake_fitter())
+    p = tmp_path / "fit.toml"
+    p.write_text(DEV, encoding="utf-8")
+    cfg = load_config(p)
+    store = Store(tmp_path / "results", cfg)
+    run_stage("fit_lens", cfg, store, backend=backend)
+    assert store.path("fit_lens", "report.json").exists()
 
 
 @pytest.mark.parametrize("stage", ["data", "h1", "h2", "h3"])
