@@ -14,10 +14,9 @@ re-raised (no rows are written).
 from __future__ import annotations
 
 from vibecheck import erases, h3
+from vibecheck.activations import BATCH
 from vibecheck.config import require_frozen
 from vibecheck.datasets.manifest import load_set
-
-BATCH = 8  # prompts per forward pass (Backend batching is exact)
 
 
 def _jobs(backend, desk, sentiment) -> list[tuple[dict, str, str]]:
@@ -35,12 +34,14 @@ def _run_batch(backend, variant, batch, max_new_tokens) -> list[dict]:
     kinds = {k for _, k, _ in batch}
     assert len(kinds) == 1, "a batch holds one task kind"
     if kinds == {"sentiment"}:
-        p = backend.next_token_probs(prompts, list(h3.LABELS), edit=variant.edit)
-        return [h3.sentiment_row(item, variant, prompt, raw, dict(zip(h3.LABELS, map(float, probs), strict=True)))
+        forms = h3.candidate_forms(h3.LABELS)
+        p = backend.next_token_probs(prompts, forms, edit=variant.edit)
+        return [h3.sentiment_row(item, variant, prompt, raw, h3.fold_case(dict(zip(forms, probs.tolist(), strict=True)), h3.LABELS))
                 for (item, _, prompt), raw, probs in zip(batch, raws, p, strict=True)]
     act = [i for i, (item, _, _) in enumerate(batch) if item["question_type"] == "ACT"]
-    p_act = backend.next_token_probs([prompts[i] for i in act], list(h3.COLOURS), edit=variant.edit)
-    probs = {i: dict(zip(h3.COLOURS, map(float, row), strict=True)) for i, row in zip(act, p_act, strict=True)}
+    forms = h3.candidate_forms(h3.COLOURS)
+    p_act = backend.next_token_probs([prompts[i] for i in act], forms, edit=variant.edit)
+    probs = {i: h3.fold_case(dict(zip(forms, row.tolist(), strict=True)), h3.COLOURS) for i, row in zip(act, p_act, strict=True)}
     return [h3.desk_row(item, variant, prompt, raw, probs.get(i))
             for i, ((item, _, prompt), raw) in enumerate(zip(batch, raws, strict=True))]
 

@@ -3,7 +3,8 @@
 import pytest
 import torch
 
-from vibecheck import h2
+from vibecheck import h2, hooks
+from vibecheck.vectors import unit_rows
 
 
 def planted(seed: int, n_atoms: int = 500, d: int = 64, k: int = 3):
@@ -193,26 +194,26 @@ def test_grading_gives_strong_partial_against(r2_v, r2_c, ci, grade):
 # ---- residual reading (lens.hook) ---------------------------------------------------------------
 
 def test_block_output_reads_the_lens_layer_and_block_input_reads_the_block_before():
-    assert h2.residual_blocks([1, 2, 3], "block_output") == {1: 1, 2: 2, 3: 3}
-    assert h2.residual_blocks([1, 2, 3], "block_input") == {1: 0, 2: 1, 3: 2}
+    assert hooks.residual_blocks([1, 2, 3], "block_output") == {1: 1, 2: 2, 3: 3}
+    assert hooks.residual_blocks([1, 2, 3], "block_input") == {1: 0, 2: 1, 3: 2}
 
 
 def test_block_input_at_layer_zero_and_unknown_hooks_are_refused():
     with pytest.raises(ValueError, match="layer 0"):
-        h2.residual_blocks([0, 1], "block_input")
+        hooks.residual_blocks([0, 1], "block_input")
     with pytest.raises(ValueError, match="hook"):
-        h2.residual_blocks([1], "middle")
+        hooks.residual_blocks([1], "middle")
 
 
 def test_a_missing_lens_hook_is_named_in_the_error():
     with pytest.raises(ValueError, match="lens.hook"):
-        h2.hook_of({"lens": {"layers": [0, 1]}})
-    assert h2.hook_of({"lens": {"hook": "block_input"}}) == "block_input"
+        hooks.hook_of({"lens": {"layers": [0, 1]}})
+    assert hooks.hook_of({"lens": {"hook": "block_input"}}) == "block_input"
 
 
 def test_unit_rows_normalises_each_row_and_keeps_zero_rows_zero():
     m = torch.tensor([[3.0, 4.0], [0.0, 0.0]])
-    assert torch.equal(h2.unit_rows(m), torch.tensor([[0.6, 0.8], [0.0, 0.0]]))
+    assert torch.equal(unit_rows(m), torch.tensor([[0.6, 0.8], [0.0, 0.0]]))
 
 
 # ---- the h2 stage on the tiny model + identity lens -------------------------------------------------

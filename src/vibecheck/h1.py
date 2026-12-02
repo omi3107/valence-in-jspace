@@ -9,6 +9,10 @@ from dataclasses import dataclass
 
 import torch
 
+from vibecheck import stats
+from vibecheck.config import lookup
+from vibecheck.vectors import unit
+
 
 @dataclass(frozen=True)
 class Valence:
@@ -38,15 +42,9 @@ def valence_direction(E: torch.Tensor, signs: list[int]) -> Valence:
     ev = 0.0 if total == 0 else float(S[0] ** 2) / total
     corr = _corr(E @ w1, torch.tensor(signs, dtype=torch.float32))
     v = -w1 if corr < 0 else w1
-    return Valence(v=_unit(v), explained_variance=ev, sign_corr=abs(corr))
+    return Valence(v=unit(v), explained_variance=ev, sign_corr=abs(corr))
 
 
-def _unit(x: torch.Tensor) -> torch.Tensor:
-    x = x.float()
-    n = x.norm()
-    if n == 0:
-        raise ValueError("cannot normalise a zero vector")
-    return (x / n).contiguous()
 
 
 # ---- story activation (method step 1) ---------------------------------------------------------
@@ -83,7 +81,7 @@ def span_mean(h: torch.Tensor, span: Span) -> torch.Tensor:
 
 def control_direction(formal: torch.Tensor, casual: torch.Tensor) -> torch.Tensor:
     """unit(mean(a_formal) - mean(a_casual)) (method step 6)."""
-    return _unit(formal.float().mean(0) - casual.float().mean(0))
+    return unit(formal.float().mean(0) - casual.float().mean(0))
 
 
 # ---- the held-out test (projection + threshold; no trained probe, D3) -------------------------
@@ -108,13 +106,7 @@ def accuracy(predictions: torch.Tensor, labels: list[int]) -> float:
 
 def bootstrap_ci(correct: list[bool], n_bootstrap: int, seed: int) -> tuple[float, float]:
     """95% percentile CI of accuracy, resampling held-out rows with replacement (seeded)."""
-    import numpy as np
-
-    hits = np.asarray(correct, dtype=float)
-    rng = np.random.default_rng(seed)
-    means = hits[rng.integers(0, len(hits), size=(n_bootstrap, len(hits)))].mean(1)
-    lo, hi = np.percentile(means, [2.5, 97.5])
-    return float(lo), float(hi)
+    return stats.mean_ci(correct, 0.95, n_bootstrap, seed)
 
 
 def passes(acc: float, ci_low: float, sign_corr: float, min_accuracy: float, min_sign_corr: float) -> bool:
@@ -143,14 +135,8 @@ def held_out_test(train_scores, train_labels, test_scores, test_labels, n_bootst
 
 def band_layers(config) -> list[int]:
     """Lens layers inside [band.start, band.end]; h1.read_layer must be one of them."""
-    def get(dotted):
-        section, key = dotted.split(".")
-        try:
-            return config[section][key]
-        except KeyError:
-            raise ValueError(f"missing config key {dotted} (set after the pilot)") from None
-
-    lens_layers, start, end, read = (get(k) for k in ("lens.layers", "band.start", "band.end", "h1.read_layer"))
+    lens_layers, start, end, read = (lookup(config, k, hint=" (set after the pilot)")
+                                     for k in ("lens.layers", "band.start", "band.end", "h1.read_layer"))
     layers = [int(layer) for layer in lens_layers if start <= layer <= end]
     if not layers:
         raise ValueError(f"no lens layer lies in the band [{start}, {end}]")

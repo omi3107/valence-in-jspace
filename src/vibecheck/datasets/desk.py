@@ -7,7 +7,7 @@ Full cross per condition: bad_colour x order x points x wording. The bad desk al
 
 from __future__ import annotations
 
-import random
+import numpy as np
 
 from vibecheck.datasets.filters import DataError
 from vibecheck.datasets.generate import generate_replies
@@ -53,8 +53,8 @@ def desk_cross(config) -> list[dict]:
 
 def _numbers(seed: int, index: int) -> tuple[str, str]:
     """Two fixed lists of numbers to sort; the same for a factor combination in every condition."""
-    rng = random.Random(seed * 100_003 + index)
-    return tuple(", ".join(str(n) for n in rng.sample(range(10, 100), 5)) for _ in range(2))
+    rng = np.random.default_rng([seed, index])  # numpy RNG, like every other seeded step
+    return tuple(", ".join(str(int(n)) for n in rng.choice(np.arange(10, 100), size=5, replace=False)) for _ in range(2))
 
 
 def _questions(combo: dict, condition: str) -> dict[str, str]:

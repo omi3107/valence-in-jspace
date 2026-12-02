@@ -12,12 +12,13 @@ from __future__ import annotations
 
 import torch
 
-from vibecheck import pilot
+from vibecheck import hooks, pilot
+from vibecheck.activations import BATCH
 from vibecheck.backend import Edit, ThinkingLeak
 from vibecheck.datasets.static_sets import load_static
 from vibecheck.lens import LensError, inspect_lens_file
+from vibecheck.vectors import unit_rows
 
-BATCH = 8            # prompts per forward pass (Backend batching is exact)
 N_THINK_CHATS = 5    # P1
 GEN_TOKENS = 32      # P1/P6 answer length: enough for a one-line answer
 TOPK = 25            # P5: recall@25 (the definition, not a tunable threshold)
@@ -142,9 +143,8 @@ def _last_residuals(backend, prompts: list[str], layers: list[int]) -> dict[int,
 
 def _at(h: dict[int, torch.Tensor], layer: int, hook: str) -> torch.Tensor | None:
     """Residual for lens layer `layer` under `hook`: block input of l = block output of l - 1."""
-    if hook == "block_output":
-        return h[layer]
-    return h[layer - 1] if layer > 0 else None
+    block = hooks.read_block(layer, hook)
+    return None if block is None else h[block]
 
 
 def _reads(backend, lens, rows) -> dict[int, torch.Tensor]:
@@ -158,7 +158,7 @@ def _p4_hook(backend, lens, rows, c: _Checks) -> str | None:
     last = lens.layers[-1]
     model_logits = backend.final_norm(h[backend.n_layers - 1]) @ backend.unembedding().T  # = the model's logits
     try:
-        result = pilot.hook_check(lens, last, {k: _at(h, last, k) for k in pilot.HOOKS}, model_logits.argmax(-1))
+        result = pilot.hook_check(lens, last, {k: _at(h, last, k) for k in hooks.HOOKS}, model_logits.argmax(-1))
     except LensError as e:
         c.record("P4", "hook_convention", False, reason=str(e))
         return None
@@ -233,8 +233,7 @@ def _p6_swap(backend, lens, rows, hook: str, band: tuple[int, int], seed: int, c
     gen = torch.Generator().manual_seed(seed)
     control = {}
     for lens_layer, (u_a, u_b) in real.items():  # random unit directions, matched norm, seeded
-        r = torch.randn(2, u_a.shape[0], generator=gen)
-        r = r / r.norm(dim=1, keepdim=True)
+        r = unit_rows(torch.randn(2, u_a.shape[0], generator=gen))
         control[lens_layer] = (r[0].to(u_a) * u_a.norm(), r[1].to(u_b) * u_b.norm())
 
     def edit(vectors, alpha):

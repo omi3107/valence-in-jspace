@@ -107,9 +107,9 @@ output: c (sparse, ≥ 0), J-part p = D c, non-J part q = x − p
 
 ### H2b: per-prompt top-k ranks
 - Texts: emotional = `heldout_generated` + `heldout_ai_only`; baseline = `neutral`; control = `formal_pairs` (formal side).
-- For each text and band layer: lens readout at every text position (template tokens excluded); best rank of any single-token `valence_tokens` word over positions. **Hit** = best rank ≤ `h2.topk` (25).
+- For each text and band layer: lens readout at every text position from token `h1.skip_tokens` on (template tokens excluded; same span rule as H1, so all groups are read alike); best rank of any single-token `valence_tokens` word over positions. **Hit** = best rank ≤ `h2.topk` (25).
 - **Valence lift** = hit rate (emotional) − hit rate (neutral). **Control lift** = hit rate of `control_tokens` on formal texts − on neutral texts.
-- Paired bootstrap CI for each lift (resample texts).
+- Bootstrap CI for each lift, resampling each group's texts separately (the groups are different texts, so they can't be paired).
 
 ### H2 grading (pre-registered, at `h1.read_layer`; all band layers reported)
 | Part | Pass if |

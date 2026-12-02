@@ -9,6 +9,8 @@ import re
 
 import torch
 
+from vibecheck import hooks
+
 
 def swap(h: torch.Tensor, u_a: torch.Tensor, u_b: torch.Tensor, alpha: float) -> torch.Tensor:
     """h' = h + α · V (swap(c) − c), with V = [u_a, u_b] and c = pinv(V) h.
@@ -79,21 +81,18 @@ def swap_success(text: str, a_words: list[str], b_words: list[str]) -> bool:
     return _has_word(text, b_words) and not _has_word(text, a_words)
 
 
-HOOKS = ("block_output", "block_input")
-
-
 def hook_check(lens, layer: int, h: dict[str, torch.Tensor], model_top1: torch.Tensor) -> dict:
     """P4: share of prompts where the lens top-1 at `layer` equals the model's own top-1 next token,
     for each convention. h = {"block_output": [n, d], "block_input": [n, d]} (block_input missing
     when layer = 0: it has no previous block). Picks the better one (ties -> block_output)."""
     agreement: dict[str, float | None] = {}
-    for hook in HOOKS:
+    for hook in hooks.HOOKS:
         if h.get(hook) is None:
             agreement[hook] = None
             continue
         top1 = lens.readout(h[hook], layer).argmax(-1).cpu()
         agreement[hook] = float((top1 == model_top1.cpu()).float().mean())
-    best = max((k for k in HOOKS if agreement[k] is not None), key=lambda k: agreement[k])
+    best = max((k for k in hooks.HOOKS if agreement[k] is not None), key=lambda k: agreement[k])
     return {"agreement": agreement, "hook": best}
 
 
@@ -117,5 +116,5 @@ class PilotFailed(RuntimeError):
 def edit_layers(pairs: list[tuple[int, int]], hook: str) -> dict[int, int]:
     """{block whose OUTPUT we edit: lens layer} for (model layer, lens layer) pairs.
     block_input: the input of model layer m is the output of block m - 1 (m = 0 is dropped)."""
-    shift = 1 if hook == "block_input" else 0
-    return {m - shift: lens_layer for m, lens_layer in pairs if m - shift >= 0}
+    blocks = {m: hooks.read_block(m, hook) for m, _ in pairs}
+    return {blocks[m]: lens_layer for m, lens_layer in pairs if blocks[m] is not None}

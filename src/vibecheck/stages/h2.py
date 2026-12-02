@@ -14,11 +14,11 @@ from __future__ import annotations
 import numpy as np
 import torch
 
-from vibecheck import h1, h2
+from vibecheck import h1, h2, hooks
+from vibecheck.activations import text_residuals
 from vibecheck.config import require_frozen
 from vibecheck.datasets.manifest import load_set
-
-BATCH = 8  # prompts per forward pass (Backend batching is exact)
+from vibecheck.vectors import unit_rows
 
 
 def _read(backend, lens, texts, layers, blocks, skip, word_ids):
@@ -29,18 +29,15 @@ def _read(backend, lens, texts, layers, blocks, skip, word_ids):
     """
     read_blocks = sorted(set(blocks.values()))
     acts, ranks, lengths, n_short = [], {k: [] for k in word_ids}, [], 0
-    for i in range(0, len(texts), BATCH):
-        chunk = texts[i : i + BATCH]
-        prompts = [backend.build_prompt([{"role": "user", "content": t}], add_generation_prompt=False) for t in chunk]
-        spans = [h1.story_span(backend.tokenizer, p, t, skip) for p, t in zip(prompts, chunk, strict=True)]
-        n_short += sum(s.short for s in spans)
-        for h, s in zip(backend.residuals(prompts, read_blocks, positions="all"), spans, strict=True):
-            per_layer = [h[read_blocks.index(blocks[layer]), s.start : s.end] for layer in layers]  # [T', d] each
-            acts.append(torch.stack([x.float().mean(0) for x in per_layer]).cpu())
-            logits = [lens.readout(x, layer) for x, layer in zip(per_layer, layers, strict=True)]
-            for name, ids in word_ids.items():
-                ranks[name].append([h2.best_rank(lg, (0, lg.shape[0]), ids) for lg in logits])
-            lengths.append(s.end - s.start)
+    rows = [read_blocks.index(blocks[layer]) for layer in layers]
+    for h, s in text_residuals(backend, texts, read_blocks, skip):
+        n_short += s.short
+        acts.append(h1.span_mean(h, s)[rows].cpu())
+        per_layer = [h[row, s.start : s.end] for row in rows]  # [T', d] each
+        logits = [lens.readout(x, layer) for x, layer in zip(per_layer, layers, strict=True)]
+        for name, ids in word_ids.items():
+            ranks[name].append([h2.best_rank(lg, (0, lg.shape[0]), ids) for lg in logits])
+        lengths.append(s.end - s.start)
     return torch.stack(acts), ranks, lengths, n_short
 
 
@@ -68,9 +65,9 @@ def run(backend, lens, config, store) -> None:
     if backend is None or lens is None:
         raise ValueError("the h2 stage needs a Backend and a Lens")
     cfg = config["h2"]
-    hook = h2.hook_of(config)
+    hook = hooks.hook_of(config)
     layers = h1.band_layers(config)
-    blocks = h2.residual_blocks(layers, hook)
+    blocks = hooks.residual_blocks(layers, hook)
     read = config["h1"]["read_layer"]
     skip = config["h1"]["skip_tokens"]
     seed, n_boot = config["run"]["seed"], config["analysis"]["n_bootstrap"]
@@ -95,7 +92,7 @@ def run(backend, lens, config, store) -> None:
 
     tensors, per_layer = {}, {}
     for j, layer in enumerate(layers):
-        atoms = h2.unit_rows(lens.vectors(layer))  # [V, d] float32, one layer at a time
+        atoms = unit_rows(lens.vectors(layer))  # [V, d] float32, one layer at a time
         dev = atoms.device
         v = h2.split(directions[f"valence/{layer}"].to(dev), atoms, cfg["k_max"], cfg["tol"])
         c = h2.split(directions[f"control/{layer}"].to(dev), atoms, cfg["k_max"], cfg["tol"])

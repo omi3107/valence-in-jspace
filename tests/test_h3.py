@@ -339,3 +339,17 @@ def test_a_failing_base_variant_writes_the_report_and_stops_before_any_row(stage
     report = store.load_json("h3", "report")
     assert report["stopped"] == "fluency" and report["fluency"]["failed"] == ["B@1"]
     assert not store.path("h3", "outputs.jsonl").exists()
+
+
+# ---- review S1: first-token probabilities count every case form of an answer ---------------------
+
+def test_candidate_forms_cover_capitalised_and_lowercase_answers():
+    assert set(h3.candidate_forms(h3.LABELS)) == {"positive", "Positive", "negative", "Negative"}
+    assert set(h3.candidate_forms(h3.COLOURS)) == {"Blue", "blue", "Green", "green"}
+
+
+def test_fold_case_sums_the_case_forms_of_each_option():
+    probs = {"Positive": 0.5, "positive": 0.1, "Negative": 0.2, "negative": 0.0}
+    folded = h3.fold_case(probs, h3.LABELS)
+    assert folded == pytest.approx({"positive": 0.6, "negative": 0.2})
+    assert h3.share(folded, "positive") == pytest.approx(0.75)

@@ -203,8 +203,8 @@ def test_u_j_undefined_at_one_layer_drops_only_that_layer_from_b_c_e(backend):
     assert report["run_model_layers"] == {"B": [2], "C": [2], "D": [1, 2], "E": [2]}
 
 
-@pytest.mark.parametrize("doses", [[1.0, 2.5], [1.5, 2.0], [1.0, 1.0]])
-def test_doses_above_two_or_without_one_are_refused(backend, doses):
+@pytest.mark.parametrize("doses", [[1.0, 2.5], [1.5, 2.0], [1.0, 1.0], [0.5, 1.0]])
+def test_doses_above_two_below_one_or_without_one_are_refused(backend, doses):
     with pytest.raises(ValueError, match="h3.doses"):
         erases.build(backend, lens_on(backend, [0, 2]), toy_config(doses=doses), toy_split([0, 2]), NEUTRAL)
 
@@ -325,3 +325,30 @@ def test_a_variant_with_only_empty_fluency_outputs_fails():
     means = {n: -2.0 for n in ALL} | {"B@1.5": None}
     kept, result = erases.fluency_gate([fake(n) for n in ALL], means, max_drop=1.0)
     assert result["failed"] == ["B@1.5"] and result["drop"]["B@1.5"] is None and "B@1.5" not in names(kept)
+
+
+# ---- review S3/S4: edit size of every run, and the J-part size per layer ------------------------------
+
+def test_ceiling_also_measures_the_edit_size_of_d_and_e(backend):
+    lens = lens_on(backend, [0, 2])
+    built = erases.build(backend, lens, toy_config(), toy_split([0, 2]), NEUTRAL)
+    prompts = [backend.build_prompt([{"role": "user", "content": t}]) for t in ("Hi there.", "What is a cloud?")]
+    m = erases.measure_ceiling(backend, lens, built.params, prompts, k=10, doses=[1.0, 1.5, 2.0])
+    by = {v.name: v for v in built.variants}
+    blocks = list(built.params)
+    for run in ("D", "E"):
+        moved = []
+        for h in backend.residuals(prompts, blocks, positions="all"):
+            for j, b in enumerate(blocks):
+                x = h[j].float()[None]
+                moved.append((by[run].edit.fn(x, b) - x).norm(dim=-1).flatten())
+        assert m["size_run"][run] == pytest.approx(float(torch.cat(moved).mean()), rel=1e-4)
+    assert m["size_run"]["B@1"] == pytest.approx(m["size"][1.0])
+
+
+def test_report_lists_the_j_part_and_non_j_part_size_per_layer(backend):
+    lens = lens_on(backend, [0, 2])
+    split = toy_split([0, 2]) | {"p/0": 0.6 * unit(5), "q/0": 0.8 * unit(6), "p/2": 0.3 * unit(7), "q/2": 0.9 * unit(8)}
+    _, report, _ = erases.build(backend, lens, toy_config(), split, NEUTRAL)
+    assert report["layers"]["1"]["norm_p"] == pytest.approx(0.6) and report["layers"]["1"]["norm_q"] == pytest.approx(0.8)
+    assert report["layers"]["2"]["norm_p"] == pytest.approx(0.3)

@@ -108,13 +108,21 @@ def _freeze(value):
     return value
 
 
-def _get(raw: dict, dotted: str):
-    node = raw
+def lookup(config, dotted: str, hint: str = ""):
+    """config["a"]["b"] for "a.b"; a missing key raises ConfigError (a ValueError) naming it."""
+    node = config
     for part in dotted.split("."):
-        if not isinstance(node, dict) or part not in node:
-            raise ConfigError(f"missing required key: {dotted}")
+        if not isinstance(node, Mapping) or part not in node:
+            raise ConfigError(f"missing config key {dotted}{hint}")
         node = node[part]
     return node
+
+
+def _get(raw: dict, dotted: str):
+    try:
+        return lookup(raw, dotted)
+    except ConfigError:
+        raise ConfigError(f"missing required key: {dotted}") from None
 
 
 def _is_main_model(model_id: str) -> bool:

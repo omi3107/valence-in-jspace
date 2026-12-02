@@ -131,3 +131,15 @@ def test_example_configs_load(name, mode):
     cfg = load_config(Path(__file__).parents[1] / "configs" / name)
     assert cfg.mode == mode
     assert cfg["run"]["frozen"] is False  # frozen only after the pilot
+
+
+def test_pyproject_declares_the_allowed_dependencies():
+    """Review D1: overview §7's allowed set is declared, so Colab/Modal install the same stack."""
+    import tomllib
+    from pathlib import Path
+
+    project = tomllib.loads((Path(__file__).parent.parent / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    names = {d.split(">")[0].split("=")[0].split("<")[0].strip().lower() for d in project["dependencies"]}
+    assert names == {"torch", "transformers", "accelerate", "huggingface_hub", "numpy", "safetensors"}
+    extras = project["optional-dependencies"]
+    assert any(d.startswith("pytest") for d in extras["dev"]) and any(d.startswith("modal") for d in extras["modal"])

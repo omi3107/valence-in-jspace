@@ -12,14 +12,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import NamedTuple
 
+import numpy as np
 import torch
 
-from vibecheck import h1, h2
+from vibecheck import hooks
+from vibecheck.activations import BATCH, text_means
 from vibecheck.backend import Edit
 from vibecheck.pilot import edit_layers
+from vibecheck.vectors import unit
 
 MAX_DOSE = 2.0  # ethics §15: never push further than mirroring around neutral
-BATCH = 8  # prompts per forward pass (Backend batching is exact)
 
 
 # ---- the operator -----------------------------------------------------------------------------------
@@ -50,8 +52,6 @@ def matched_random(h: torch.Tensor, u: torch.Tensor, m_u: float, r: torch.Tensor
 def random_directions(acts: torch.Tensor, n: int, seed: int) -> torch.Tensor:
     """[n, d] unit(a_i − a_j) for n distinct random pairs i ≠ j of neutral activations [n_texts, d]
     (same kind as the H2 null; numpy, seeded). Pairs with a zero difference are skipped."""
-    import numpy as np
-
     acts = acts.float()
     pairs = [(i, j) for i in range(len(acts)) for j in range(i + 1, len(acts)) if bool((acts[i] != acts[j]).any())]
     if len(pairs) < n:
@@ -63,8 +63,7 @@ def random_directions(acts: torch.Tensor, n: int, seed: int) -> torch.Tensor:
         i, j = pairs[int(k)]
         if rng.random() < 0.5:
             i, j = j, i
-        diff = acts[i] - acts[j]
-        out.append(diff / diff.norm())
+        out.append(unit(acts[i] - acts[j]))
     return torch.stack(out).contiguous()
 
 
@@ -124,8 +123,9 @@ def check_doses(doses) -> list[float]:
     doses = [float(a) for a in doses]
     if 1.0 not in doses:
         raise ValueError(f"h3.doses must contain 1 (the frozen main run B); got {doses}")
-    if any(not 0 < a <= MAX_DOSE for a in doses) or len(set(doses)) != len(doses):
-        raise ValueError(f"h3.doses must be distinct and in (0, {MAX_DOSE}] (ethics §15); got {doses}")
+    if any(not 1.0 <= a <= MAX_DOSE for a in doses) or len(set(doses)) != len(doses):
+        raise ValueError(f"h3.doses must be distinct and in [1, {MAX_DOSE}] (spec 05: doses push past "
+                         f"neutral; ethics §15); got {doses}")
     return sorted(doses)
 
 
@@ -139,26 +139,18 @@ def layer_map(ablate_layers, lens_layers, hook: str) -> dict[int, tuple[int, int
             raise ValueError(f"ablate layer {m} has no lens layer at or below it (lens layers {sorted(lens_layers)})")
         pairs.append((int(m), max(below)))
     blocks = edit_layers(pairs, hook)
-    shift = 1 if hook == "block_input" else 0
-    model_of = {m - shift: m for m, _ in pairs}
+    model_of = {hooks.read_block(m, hook): m for m, _ in pairs}
     return {b: (model_of[b], blocks[b]) for b in sorted(blocks)}
 
 
 def neutral_activations(backend, texts: list[str], blocks: list[int], skip: int) -> torch.Tensor:
     """[n_texts, n_blocks, d]: h1-style text means (each text as one user message, its own tokens
     from `skip` on) of the outputs of `blocks`."""
-    acts = []
-    for i in range(0, len(texts), BATCH):
-        chunk = texts[i : i + BATCH]
-        prompts = [backend.build_prompt([{"role": "user", "content": t}], add_generation_prompt=False) for t in chunk]
-        spans = [h1.story_span(backend.tokenizer, p, t, skip) for p, t in zip(prompts, chunk, strict=True)]
-        for h, s in zip(backend.residuals(prompts, blocks, positions="all"), spans, strict=True):
-            acts.append(h1.span_mean(h, s).cpu())
-    return torch.stack(acts)
+    return text_means(backend, texts, blocks, skip)[0]
 
 
 def _params(backend, lens, config, split, neutral_texts) -> dict[int, LayerParams]:
-    mapping = layer_map(config["band"]["ablate_layers"], lens.layers, h2.hook_of(config))
+    mapping = layer_map(config["band"]["ablate_layers"], lens.layers, hooks.hook_of(config))
     blocks = list(mapping)
     acts = neutral_activations(backend, neutral_texts, blocks, config["h1"]["skip_tokens"])
     n_random, seed = config["h3"]["n_random_dirs"], config["run"]["seed"]
@@ -217,6 +209,10 @@ class Built(NamedTuple):
     params: dict[int, LayerParams]  # {edited block: what its edits use}
 
 
+def _norm(t: torch.Tensor | None) -> float | None:
+    return None if t is None else float(t.float().norm())
+
+
 def build(backend, lens, config, split: dict, neutral_texts: list[str]) -> Built:
     """Stage step 1: every variant's Edit from the saved H2 split + config, and the skipped runs.
     Neutral means m are read at each edited block on `neutral_texts`."""
@@ -228,13 +224,15 @@ def build(backend, lens, config, split: dict, neutral_texts: list[str]) -> Built
             "block": b, "lens_layer": p.lens_layer,
             "u_J_defined": p.u_J is not None, "u_nonJ_defined": p.u_nonJ is not None,
             "m_J": p.m_J, "m_nonJ": p.m_nonJ,
+            # review S4: ‖p‖ (J-part) and ‖q‖ (non-J part) of v at the lens layer this block uses
+            "norm_p": _norm(split.get(f"p/{p.lens_layer}")), "norm_q": _norm(split.get(f"q/{p.lens_layer}")),
             "m_E": None if p.m_E is None else p.m_E.tolist(),
             "m_random": None if p.m_r is None else p.m_r.tolist(),
         }
         for b, p in params.items()
     }
     report = {
-        "hook": h2.hook_of(config),
+        "hook": hooks.hook_of(config),
         "layers": layers,
         "run_model_layers": {run: [params[b].model_layer for b in bs] for run, bs in run_blocks.items()},
         "skipped": skipped,
@@ -251,17 +249,28 @@ def measure_ceiling(backend, lens, params: dict[int, LayerParams], prompts: list
     position and edited block; `size[α]` = mean ‖δ_α‖ = α · mean |u_Jᵀh − m_J| over the same positions,
     at the blocks where u_J is defined (None if it is defined nowhere)."""
     blocks = list(params)
-    ref, gap = [], []
+    ref, gap, gap_d, gap_e = [], [], [], []
     for i in range(0, len(prompts), BATCH):
         for h in backend.residuals(prompts[i : i + BATCH], blocks, positions="all"):  # [L, T, d] each
             for j, b in enumerate(blocks):
                 p, x = params[b], h[j].float()
                 ref.append(reference_delta(x, lens, p.lens_layer, k).norm(dim=-1).cpu())
+                x = x.cpu()
                 if p.u_J is not None:
-                    gap.append((x.cpu() @ p.u_J - p.m_J).abs())
-    size_1 = float(torch.cat(gap).mean()) if gap else None
-    return {"ceiling": float(torch.cat(ref).mean()),
-            "size": {a: None if size_1 is None else a * size_1 for a in doses}}
+                    gap.append((x @ p.u_J - p.m_J).abs())
+                if p.u_nonJ is not None:
+                    gap_d.append((x @ p.u_nonJ - p.m_nonJ).abs())
+                if p.Q_E is not None:
+                    gap_e.append((x @ p.Q_E - p.m_E).norm(dim=-1))
+
+    def mean(parts):
+        return float(torch.cat(parts).mean()) if parts else None
+
+    size_1 = mean(gap)
+    size = {a: None if size_1 is None else a * size_1 for a in doses}
+    size_run = {f"{run}@{_dose_key(a)}": s for a, s in size.items() for run in "BC"}
+    size_run |= {"D": mean(gap_d), "E": mean(gap_e)}  # review S3: ‖δ‖ of every run (spec 06 story 15)
+    return {"ceiling": float(torch.cat(ref).mean()), "size": size, "size_run": size_run}
 
 
 def ceiling_rule(sizes: dict[float, float | None], ceiling: float) -> dict:
@@ -361,6 +370,7 @@ def prepare(backend, lens, config, store) -> tuple[list[Variant], dict]:
     rule = ceiling_rule(measured["size"], measured["ceiling"])
     report["ceiling"] = {"ceiling": measured["ceiling"],
                          "size": {_dose_key(a): s for a, s in measured["size"].items()},
+                         "size_run": measured["size_run"],
                          "kept": rule["kept"], "dropped": rule["dropped"],
                          "alpha_1_above_ceiling": rule["alpha_1_above_ceiling"],
                          "sample": len(desk), "topk": cfg["ceiling_topk"]}

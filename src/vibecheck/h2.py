@@ -7,7 +7,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import numpy as np
 import torch
+
+from vibecheck import stats
+from vibecheck.vectors import unit
 
 UNDEFINED_REL = 1e-6  # ||p|| or ||q|| <= this * ||x|| -> that unit vector is undefined (flagged)
 
@@ -79,11 +83,11 @@ def split(x: torch.Tensor, atoms: torch.Tensor, k_max: int, tol: float) -> Split
     if not ids or float(p.norm()) <= UNDEFINED_REL * xn:
         flags.append("u_J_undefined")
     else:
-        u_J = (p / p.norm()).contiguous()
+        u_J = unit(p)
     if float(q.norm()) <= UNDEFINED_REL * xn:
         flags.append("u_nonJ_undefined")
     else:
-        u_nonJ = (q / q.norm()).contiguous()
+        u_nonJ = unit(q)
     return Split(ids=ids, coefs=coefs, p=p, q=q, r2=r2, u_J=u_J, u_nonJ=u_nonJ, flags=flags)
 
 
@@ -132,8 +136,6 @@ def null_directions(acts: torch.Tensor, n: int, seed: int) -> torch.Tensor:
     acts: [n_texts, d] neutral-text activations. Pairs with a zero difference (identical texts)
     are redrawn; fewer than two distinct activations -> ValueError.
     """
-    import numpy as np
-
     acts = acts.float()
     if len(torch.unique(acts, dim=0)) < 2:
         raise ValueError("the null needs at least two distinct neutral-text activations")
@@ -142,25 +144,19 @@ def null_directions(acts: torch.Tensor, n: int, seed: int) -> torch.Tensor:
     while len(out) < n:
         i, j = rng.choice(len(acts), size=2, replace=False)
         diff = acts[i] - acts[j]
-        norm = float(diff.norm())
-        if norm > 0:
-            out.append(diff / norm)
+        if float(diff.norm()) > 0:
+            out.append(unit(diff))
     return torch.stack(out).contiguous()
 
 
 def lift_ci(hits_a: list[bool], hits_b: list[bool], n_bootstrap: int, seed: int) -> tuple[float, float, float]:
     """(lift, ci_low, ci_high): lift = hit rate(a) - hit rate(b); 95% percentile bootstrap CI,
     each group resampled with replacement on its own (they are different texts)."""
-    import numpy as np
-
     a, b = np.asarray(hits_a, dtype=float), np.asarray(hits_b, dtype=float)
     if len(a) == 0 or len(b) == 0:
         raise ValueError("lift needs texts in both groups")
-    rng = np.random.default_rng(seed)
-    boot = (a[rng.integers(0, len(a), size=(n_bootstrap, len(a)))].mean(1)
-            - b[rng.integers(0, len(b), size=(n_bootstrap, len(b)))].mean(1))
-    lo, hi = np.percentile(boot, [2.5, 97.5])
-    return float(a.mean() - b.mean()), float(lo), float(hi)
+    lo, hi = stats.percentile_ci(stats.diff_draws(a, b, n_bootstrap, seed), 0.95)
+    return float(a.mean() - b.mean()), lo, hi
 
 
 def token_mass(ids: list[int], coefs: list[float], token_ids: list[int]) -> float | None:
@@ -176,40 +172,8 @@ def grade(r2_valence: float, null_r2: list[float], r2_control: float, lift: floa
           ci: tuple[float, float]) -> dict:
     """Pre-registered H2 rule (spec 04). (a) R²_J(v) > null 95th pct AND > R²_J(control);
     (b) lift > 0 and its CI excludes 0. strong = both, partial = one, against = neither."""
-    import numpy as np
-
     p95 = float(np.percentile(null_r2, 95))
     a = bool(r2_valence > p95 and r2_valence > r2_control)
     b = bool(lift > 0 and ci[0] > 0)
     return {"a": a, "b": b, "null_p95": p95,
             "grade": "strong" if a and b else "partial" if a or b else "against"}
-
-
-# ---- residual reading + atoms ------------------------------------------------------------------
-
-HOOKS = ("block_output", "block_input")
-
-
-def hook_of(config) -> str:
-    try:
-        return config["lens"]["hook"]
-    except KeyError:
-        raise ValueError("missing config key lens.hook (set after the pilot)") from None
-
-
-def residual_blocks(layers: list[int], hook: str) -> dict[int, int]:
-    """{lens layer: block whose OUTPUT we read}. block_input: lens layer l reads block l - 1."""
-    if hook not in HOOKS:
-        raise ValueError(f"unknown lens.hook {hook!r}; expected one of {HOOKS}")
-    if hook == "block_output":
-        return {layer: layer for layer in layers}
-    if 0 in layers:
-        raise ValueError("lens.hook = block_input has no residual at lens layer 0 (no previous block)")
-    return {layer: layer - 1 for layer in layers}
-
-
-def unit_rows(m: torch.Tensor) -> torch.Tensor:
-    """Each row / its norm (float32); all-zero rows stay zero."""
-    m = m.float()
-    n = m.norm(dim=1, keepdim=True)
-    return m / torch.where(n > 0, n, torch.ones_like(n))

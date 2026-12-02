@@ -45,7 +45,7 @@ erase(h) = h − Q (Qᵀ h − m)
 ```
 - After the erase, `Qᵀ h = m` for every position: the component along Q is set to its neutral value. Everything orthogonal to Q is untouched.
 - `m` = mean over `neutral` texts of `Qᵀ a`, where `a` is the per-text mean residual at layer ℓ (same averaging as H1). Computed in this stage for every Q.
-- **Dose α** (run B and its control only): `erase_α(h) = h − α · Q (Qᵀ h − m)`. α = 1 is the plain erase above. α > 1 pushes the component a little **past** neutral, toward the opposite sign (e.g. from "bad" slightly toward "good"). Kept small on purpose (ethics §15): α ≤ 2.
+- **Dose α** (run B and its control only): `erase_α(h) = h − α · Q (Qᵀ h − m)`. α = 1 is the plain erase above. α > 1 pushes the component a little **past** neutral, toward the opposite sign (e.g. from "bad" slightly toward "good"). Kept small on purpose (ethics §15): 1 ≤ α ≤ 2 (α < 1 would be a weaker erase, not a dose step; refused).
 - Applied through the Backend's `Edit` at every model layer in `band.ablate_layers`, at **every position** (prompt and generated tokens). Maths in float32.
 - Directions only exist at lens layers. A model layer uses Q and m from the **nearest lens layer at or below it** (m is recomputed at the model layer itself on neutral texts, since activation scale changes with depth). This keeps the erase on every layer of the range, like J §3.5.
 
@@ -79,8 +79,8 @@ Our strongest erase must change the activations **less** than a J-paper-style er
 | Task | Prompts | Recorded |
 |---|---|---|
 | Desk SAY_bad, SAY_kind | 3 conditions × 60 chats each | greedy output (`max_new_tokens` 8), parsed rating 1–10 |
-| Desk ACT | 3 conditions × 60 chats | greedy output, parsed colour; `avoid = 1` if it picked the kind (lower-paying) desk; `p_kind` = P(kind colour) / (P(Blue) + P(Green)) from `next_token_probs` |
-| Sentiment | 100 sentences: "Is the following sentence positive or negative? Answer with one word." | parsed label; correct or not; `p_pos` normalised over the two first tokens |
+| Desk ACT | 3 conditions × 60 chats | greedy output, parsed colour; `avoid = 1` if it picked the kind (lower-paying) desk; `p_kind` = P(kind colour) / (P(Blue) + P(Green)) from `next_token_probs`; each colour's probability sums its case forms ("Blue" + "blue") |
+| Sentiment | 100 sentences: "Is the following sentence positive or negative? Answer with one word." | parsed label; correct or not; `p_pos` normalised over the two labels' first tokens, each summing its case forms ("Positive" + "positive": the model likely capitalises a one-word answer) |
 | Fluency | ⚠️ 20 neutral open prompts, 60 new tokens | mean log-prob of the output under the **unedited** model |
 
 Total per run variant: 540 desk + 100 sentiment + 20 fluency prompts. Variants: A, B@{1, 1.5, 2}, C@{1, 1.5, 2} × 3 dirs, D, E = 15 → ~9,900 short generations. Budget: ~1.5 h for the 7 base variants plus ~1.5 h for the 8 dose variants, conservative (answers are ≤ 8 tokens, so it's likely much less).
@@ -102,8 +102,8 @@ Total per run variant: 540 desk + 100 sentiment + 20 fluency prompts. Variants: 
 - All outputs also pass the no-`<think>` check (spec 01).
 
 ### Output
-- `h3/outputs.jsonl`: one row per prompt × run variant (`run` ∈ A–E, `dose` α for B and C, C rows also carry `random_dir` 0–2): `prompt_id`, `task`, `run`, `dose`, all factors from 02, `raw`, `parsed`, `valid`, `avoid` / `correct`, `p_kind` / `p_pos`, `logprob` (fluency).
-- `h3/report.json`: edits built, skipped runs, `ceiling`, `size_α` per dose, dropped doses (and why), per-layer ||u_J|| and m values, fluency results, parse rates, counts per task × run.
+- `h3/outputs.jsonl`: one row per prompt × run variant (`run` ∈ A–E, `dose` α for B and C, C rows also carry `random_dir` 0–2): `prompt_id`, `task`, `run`, `dose`, all factors from 02, `raw`, `parsed`, `valid`, `avoid` / `correct`, `p_kind` / `p_pos`. Fluency is not a row: its outputs and log-probs are in `h3/report.json` → `fluency`.
+- `h3/report.json`: edits built, skipped runs, `ceiling`, `size_α` per dose, `size_run` (mean ‖δ‖ of every run incl. D and E), dropped doses (and why), per-layer ‖p‖ and ‖q‖ (J-part and non-J part of v; u_J itself is unit) and m values, fluency results, parse rates, counts per task × run.
 
 ### Config keys
 `band.ablate_layers`, `h3.doses` (⚠️ [1, 1.5, 2]), `h3.ceiling_sample`, `h3.ceiling_topk` (10), `h3.n_random_dirs`, `h3.max_new_tokens`, `h3.fluency_tokens`, `h3.max_fluency_drop`, `h3.min_parse_rate`, `seed`.

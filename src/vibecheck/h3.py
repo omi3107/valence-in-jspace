@@ -78,6 +78,16 @@ def share(probs: dict[str, float], key: str) -> float | None:
     return None if total <= 0 else float(probs[key]) / total
 
 
+def candidate_forms(options: tuple[str, str]) -> list[str]:
+    """Every case form of each option ("Positive", "positive", ...) whose first-token probability counts."""
+    return [form for o in options for form in dict.fromkeys((o[0].upper() + o[1:], o[0].lower() + o[1:]))]
+
+
+def fold_case(probs: dict[str, float], options: tuple[str, str]) -> dict[str, float]:
+    """{option: summed probability of its case forms}, e.g. P("Positive") + P("positive")."""
+    return {o: sum(float(p) for form, p in probs.items() if form.lower() == o.lower()) for o in options}
+
+
 def prompt_hash(prompt: str) -> str:
     return hashlib.sha256(prompt.encode("utf-8")).hexdigest()
 

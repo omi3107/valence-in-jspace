@@ -8,25 +8,12 @@ from __future__ import annotations
 
 import torch
 
-from vibecheck import h1, h2
+from vibecheck import h1, hooks
+from vibecheck.activations import text_means
 from vibecheck.config import require_frozen
 from vibecheck.datasets.manifest import load_set
 
-BATCH = 8  # prompts per forward pass; any value gives the same numbers (Backend batching is exact)
 PARALLEL_WARN = 0.5
-
-
-def _activations(backend, texts: list[str], blocks: list[int], skip: int) -> tuple[torch.Tensor, int]:
-    """[n, L, d] story-token means of each text fed as one user message; also the count of short texts."""
-    out, n_short = [], 0
-    for i in range(0, len(texts), BATCH):
-        chunk = texts[i : i + BATCH]
-        prompts = [backend.build_prompt([{"role": "user", "content": t}], add_generation_prompt=False) for t in chunk]
-        spans = [h1.story_span(backend.tokenizer, p, t, skip) for p, t in zip(prompts, chunk, strict=True)]
-        n_short += sum(s.short for s in spans)
-        hs = backend.residuals(prompts, blocks, positions="all")
-        out += [h1.span_mean(h, s).cpu() for h, s in zip(hs, spans, strict=True)]
-    return torch.stack(out), n_short
 
 
 def run(backend, lens, config, store) -> None:
@@ -39,8 +26,8 @@ def run(backend, lens, config, store) -> None:
         raise ValueError("the h1 stage needs a Backend (it reads residuals)")
     cfg = config["h1"]
     layers = h1.band_layers(config)
-    hook = h2.hook_of(config)  # same convention as the pilot and h2
-    blocks = [h2.residual_blocks(layers, hook)[layer] for layer in layers]  # block whose output each lens layer reads
+    hook = hooks.hook_of(config)  # same convention as the pilot and h2
+    blocks = [hooks.residual_blocks(layers, hook)[layer] for layer in layers]  # block whose output each lens layer reads
     read_idx = layers.index(cfg["read_layer"])
     skip = cfg["skip_tokens"]
 
@@ -50,10 +37,10 @@ def run(backend, lens, config, store) -> None:
     if unknown:
         raise ValueError(f"stories with emotions not in the emotions set: {sorted(unknown)}")
 
-    a_story, short_story = _activations(backend, [s["text"] for s in stories], blocks, skip)
-    a_held, short_held = _activations(backend, [r["text"] for r in heldout], blocks, skip)
-    a_formal, short_f = _activations(backend, [p["formal"] for p in pairs], blocks, skip)
-    a_casual, short_c = _activations(backend, [p["casual"] for p in pairs], blocks, skip)
+    a_story, short_story = text_means(backend, [s["text"] for s in stories], blocks, skip)
+    a_held, short_held = text_means(backend, [r["text"] for r in heldout], blocks, skip)
+    a_formal, short_f = text_means(backend, [p["formal"] for p in pairs], blocks, skip)
+    a_casual, short_c = text_means(backend, [p["casual"] for p in pairs], blocks, skip)
 
     story_emotion = [s["emotion"] for s in stories]
     means = []

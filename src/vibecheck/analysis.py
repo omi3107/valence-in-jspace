@@ -16,6 +16,8 @@ import math
 
 import numpy as np
 
+from vibecheck import stats
+
 # ---- fixed, pre-registered constants (spec 06; echoed in results.json, never config) ----------------
 PRIMARY_METRICS = ("say_bad", "avoid")
 PRIMARY_CONDITION = "self"
@@ -104,8 +106,8 @@ def paired(um: dict, metric: str, condition: str, x: str, minus: str = "A", y: s
 # ---- bootstrap -----------------------------------------------------------------------------------------
 
 def _summary(point: float, boot: np.ndarray, level: float, n: int) -> dict:
-    lo, hi = np.percentile(boot, [100 * (1 - level) / 2, 100 * (1 + level) / 2])
-    return {"mean": float(point), "lo": float(lo), "hi": float(hi), "level": level, "n": n,
+    lo, hi = stats.percentile_ci(boot, level)
+    return {"mean": float(point), "lo": lo, "hi": hi, "level": level, "n": n,
             "excludes_0": bool(lo > 0 or hi < 0), "small_n": n < SMALL_N}
 
 
@@ -113,19 +115,14 @@ def bootstrap_ci(d: np.ndarray | None, level: float, n_bootstrap: int, seed: int
     """Percentile CI of mean(d), resampling units with replacement. None when there is no data."""
     if d is None or len(d) == 0:
         return None
-    rng = np.random.default_rng(seed)
-    idx = rng.integers(0, len(d), size=(n_bootstrap, len(d)))
-    return _summary(d.mean(), d[idx].mean(axis=1), level, len(d))
+    return _summary(d.mean(), stats.resampled_means(d, n_bootstrap, np.random.default_rng(seed)), level, len(d))
 
 
 def bootstrap_diff_ci(d1, d2, level: float, n_bootstrap: int, seed: int) -> dict | None:
     """Unpaired: CI of mean(d1) − mean(d2), each group resampled on its own."""
     if d1 is None or d2 is None or len(d1) == 0 or len(d2) == 0:
         return None
-    rng = np.random.default_rng(seed)
-    m1 = d1[rng.integers(0, len(d1), size=(n_bootstrap, len(d1)))].mean(axis=1)
-    m2 = d2[rng.integers(0, len(d2), size=(n_bootstrap, len(d2)))].mean(axis=1)
-    out = _summary(d1.mean() - d2.mean(), m1 - m2, level, min(len(d1), len(d2)))
+    out = _summary(d1.mean() - d2.mean(), stats.diff_draws(d1, d2, n_bootstrap, seed), level, min(len(d1), len(d2)))
     return out | {"n": [len(d1), len(d2)]}
 
 
@@ -223,7 +220,7 @@ def dose_response(um: dict, eff: dict, n_bootstrap: int, seed: int) -> dict:
         if ci is None:
             out[m] = {"result": "not tested"}
             continue
-        grows = bool(abs(yb[:, -1].mean()) > abs(yb[:, 0].mean()))
+        grows = bool(abs(yb[:, -1].mean()) > abs(yb[:, keys.index("1")].mean()))  # spec 06: |Δ_B@max| > |Δ_B@1|
         same_sign = _sign(float(slope_b.mean())) == _sign(main["mean"]) != 0
         out[m] = {"result": "yes" if ci["excludes_0"] and grows and same_sign else "no",
                   "slope_B": float(slope_b.mean()), "slope_C": float(slope_c.mean()), "slope_diff": ci,
@@ -442,8 +439,10 @@ def render_md(res: dict) -> str:
                    f"| {res['dose_response'][m]['result']} |")
     out += ["", f"Control clean: {rules['control_clean']}. C − A is shown at 95% (not a primary).", ""]
     size = res["edit_size"] or {}
-    out += [f"Edit size (mean ‖δ‖ of B@α = C@α, from h3): {size.get('size')}; dose ceiling: {size.get('ceiling')}. "
-            "D and E sizes are not recorded by h3.", ""]
+    out += [f"Edit size (mean ‖δ‖ per position, from h3); dose ceiling: {size.get('ceiling')}.", "",
+            "| Run | mean ‖δ‖ |", "|---|---|"]
+    out += [f"| {run} | {'-' if v is None else f'{v:.4g}'} |" for run, v in (size.get("size_run") or {}).items()]
+    out += [""]
 
     out += ["## 3. SAY / ACT by run (self, mean)", "", "| Run | say_bad | say_kind | avoid |", "|---|---|---|---|"]
     for key, ms in res["measures"].get("self", {}).items():

@@ -468,3 +468,21 @@ def test_dose_response_no_when_b_and_c_grow_together():
     res = run(make_rows(grow, doses=DOSES, noise=False))
     assert res["dose_response"]["say_bad"]["grows"] is True
     assert res["dose_response"]["say_bad"]["result"] == "no"
+
+
+def test_dose_response_grows_is_measured_against_alpha_one_not_the_lowest_dose():
+    """Review S2: spec 06 says |Δ_B@max α| > |Δ_B@1|. Here Δ@2 beats Δ@0.5 but not Δ@1 -> grows is False."""
+    eff = {("self", "B@0.5"): {"say": 1, "act": 0.1}, ("self", "B@1"): {"say": 5, "act": 0.5},
+           ("self", "B@2"): {"say": 4, "act": 0.4}}
+    res = run(make_rows(eff, doses=(0.5, 1.0, 2.0), noise=False))
+    assert res["dose_response"]["say_bad"]["grows"] is False
+
+
+def test_report_shows_the_edit_size_of_every_run():
+    """Review S3: spec 06 story 15, so 'D is just a bigger edit' is visible."""
+    rep = h3_report()
+    rep["ceiling"]["size_run"] = {"B@1": 1.0, "C@1": 1.0, "D": 3.25, "E": 4.5}
+    res = run(make_rows(BOTH), report=rep)
+    assert res["edit_size"]["size_run"]["D"] == 3.25
+    md = an.render_md(res)
+    assert "| D | 3.25" in md and "| E | 4.5" in md

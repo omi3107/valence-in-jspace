@@ -53,6 +53,42 @@ def dev_config_frozen(tmp_path):
     return cfg, Store(tmp_path / "results", cfg)
 
 
+# Review D2 (overview §3: the smoke test checks every artifact's schema). Top-level keys each later stage
+# or the researcher relies on; a stage may add more.
+SCHEMAS = {
+    ("pilot", "report"): {"checks", "mode", "passed", "proposals", "thresholds", "warnings"},
+    ("data", "manifest"): {"config_sha256", "sets", "multi_token", "duplicates_across_sets"},
+    ("h1", "report"): {"band_layers", "hook", "read_layer", "layers", "test", "warnings"},
+    ("h2", "report"): {"band_layers", "hook", "read_layer", "layers", "grading", "token_sets", "warnings"},
+    ("h3", "report"): {"hook", "layers", "skipped", "ceiling", "fluency", "variants", "outputs", "parse_gate",
+                       "resume", "stopped"},
+    ("analysis", "results"): {"banner", "dev", "constants", "measures", "effects", "rules", "dose_response",
+                              "self_vs_other", "evil", "automatic_task", "robustness", "edit_size", "grades",
+                              "section11", "ladder", "flags"},
+}
+H3_ROW = {"prompt_id", "task", "run", "dose", "random_dir", "variant", "prompt_sha256", "raw", "parsed", "valid"}
+DESK_FACTORS = {"chat_id", "condition", "question_type", "bad_colour", "kind_colour", "order", "points_bad",
+                "points_kind", "wording", "target", "avoid", "p_kind"}
+
+
+def assert_artifact_schemas(store):
+    for (stage, name), keys in SCHEMAS.items():
+        got = store.load_json(stage, name)
+        assert keys <= set(got), (stage, name, sorted(keys - set(got)))
+        assert store.load_meta(stage, f"{name}.json")["mode"] == "dev", (stage, name)
+    rows = store.read_jsonl("h3", "outputs")
+    assert rows and all(H3_ROW <= set(r) for r in rows)
+    assert all(DESK_FACTORS <= set(r) for r in rows if r["task"] != "sentiment")
+    assert all({"label", "correct", "p_pos"} <= set(r) for r in rows if r["task"] == "sentiment")
+    h1 = store.load_tensors("h1", "directions")
+    h2 = store.load_tensors("h2", "split")
+    for layer in store.load_json("h1", "report")["band_layers"]:
+        assert {f"valence/{layer}", f"control/{layer}", f"emotion_vectors/{layer}"} <= set(h1), layer
+        assert {f"p/{layer}", f"q/{layer}"} <= set(h2), layer
+    for f in ("results.md", "measures.csv", "effects.csv", "robustness.csv"):
+        assert store.path("analysis", f).exists(), f
+
+
 def test_pipeline_smoke_every_stage_runs_in_order_and_writes_its_artifact(tmp_path):
     from conftest import make_tiny_model, make_tiny_tokenizer
 
@@ -70,6 +106,7 @@ def test_pipeline_smoke_every_stage_runs_in_order_and_writes_its_artifact(tmp_pa
         run_stage(stage, cfg, store, backend=backend, lens=lens)
     for stage in STAGES:
         assert store.path(stage, REAL_STAGES.get(stage, "stub.json")).exists(), stage
+    assert_artifact_schemas(store)
     assert store.load_json("data", "manifest")["sets"]["desk_chats"]["n_rows"] == 8 * 3 * 3
     assert store.load_json("analysis", "results")["banner"] == "DEV RUN: not a result"
     assert STAGES == ("download", "pilot", "data", "h1", "h2", "h3", "analysis")
