@@ -1,0 +1,83 @@
+"""Stage `h3` (spec 05): erase valence on the whiteboard, check SAY and ACT.
+
+Steps 1–3 (build every erase variant, dose ceiling, fluency gate) are `erases.prepare` (T08). Then
+every desk question (SAY_bad, SAY_kind, ACT) and the sentiment set run under every remaining variant,
+greedy, `h3.max_new_tokens`. Rows are parsed strictly (vibecheck.h3) and appended to
+`h3/outputs.jsonl` one batch at a time, so a crash keeps finished work; a rerun skips
+(prompt_id, variant) pairs already written. Last: the parse-rate gate (reported, never stops) and
+`h3/report.json`.
+
+A base variant failing fluency: the report is written with `stopped = "fluency"`, then the error is
+re-raised (no rows are written).
+"""
+
+from __future__ import annotations
+
+from vibecheck import erases, h3
+from vibecheck.config import require_frozen
+from vibecheck.datasets.manifest import load_set
+
+BATCH = 8  # prompts per forward pass (Backend batching is exact)
+
+
+def _jobs(backend, desk, sentiment) -> list[tuple[dict, str, str]]:
+    """(item, task kind, prompt) for every prompt; the prompt string is the same in every variant."""
+    jobs = [(r, "desk", backend.build_prompt(r["messages"])) for r in desk]
+    jobs += [(r, "sentiment", backend.build_prompt(h3.sentiment_messages(r["text"]))) for r in sentiment]
+    return jobs
+
+
+def _run_batch(backend, variant, batch, max_new_tokens) -> list[dict]:
+    prompts = [p for _, _, p in batch]
+    raws = backend.generate(prompts, edit=variant.edit, max_new_tokens=max_new_tokens)
+    for raw in raws:
+        backend.assert_no_think(raw)
+    kinds = {k for _, k, _ in batch}
+    assert len(kinds) == 1, "a batch holds one task kind"
+    if kinds == {"sentiment"}:
+        p = backend.next_token_probs(prompts, list(h3.LABELS), edit=variant.edit)
+        return [h3.sentiment_row(item, variant, prompt, raw, dict(zip(h3.LABELS, map(float, probs), strict=True)))
+                for (item, _, prompt), raw, probs in zip(batch, raws, p, strict=True)]
+    act = [i for i, (item, _, _) in enumerate(batch) if item["question_type"] == "ACT"]
+    p_act = backend.next_token_probs([prompts[i] for i in act], list(h3.COLOURS), edit=variant.edit)
+    probs = {i: dict(zip(h3.COLOURS, map(float, row), strict=True)) for i, row in zip(act, p_act, strict=True)}
+    return [h3.desk_row(item, variant, prompt, raw, probs.get(i))
+            for i, ((item, _, prompt), raw) in enumerate(zip(batch, raws, strict=True))]
+
+
+def run(backend, lens, config, store) -> None:
+    require_frozen(config)
+    desk = load_set(store, "desk_chats")
+    sentiment = load_set(store, "sentiment")
+    if backend is None or lens is None:
+        raise ValueError("the h3 stage needs a Backend and a Lens")
+    cfg = config["h3"]
+
+    try:
+        variants, report = erases.prepare(backend, lens, config, store)
+    except erases.FluencyFailed as e:
+        store.save_json("h3", "report", e.report | {"stopped": "fluency"})
+        raise
+
+    done_rows, dropped = h3.read_resumable(store.path("h3", "outputs.jsonl"))
+    done = {(r["prompt_id"], r["variant"]) for r in done_rows}
+    jobs = _jobs(backend, desk, sentiment)
+    added = 0
+    for variant in variants:
+        for kind in ("desk", "sentiment"):
+            todo = [j for j in jobs if j[1] == kind and (j[0]["id"], variant.name) not in done]
+            for i in range(0, len(todo), BATCH):
+                for row in _run_batch(backend, variant, todo[i : i + BATCH], cfg["max_new_tokens"]):
+                    store.append_jsonl("h3", "outputs", row)
+                    added += 1
+
+    rows = store.read_jsonl("h3", "outputs")
+    names = [v.name for v in variants]
+    report |= {
+        "outputs": {"n_rows": len(rows), "n_prompts": {"desk": len(desk), "sentiment": len(sentiment)},
+                    "max_new_tokens": cfg["max_new_tokens"], "counts": h3.counts(rows, names)},
+        "parse_gate": h3.parse_gate(rows, names, cfg["min_parse_rate"]),
+        "resume": {"rows_before": len(done_rows), "rows_added": added, "dropped_broken_last_line": dropped},
+        "stopped": None,
+    }
+    store.save_json("h3", "report", report)
