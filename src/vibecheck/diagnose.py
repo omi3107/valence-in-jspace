@@ -91,3 +91,43 @@ def pilot_diagnostics(backend, lens, config, store) -> dict:
 
 
 
+
+
+def single_layer_swap(backend, lens, config, store) -> dict:
+    """P6 re-run with the swap at ONE edit layer at a time (the pilot swaps at every edit layer in
+    turn, and swap(swap(h)) = h). Same prompts, α values, success rule and seeded control as P6."""
+    from vibecheck.backend import Edit
+    from vibecheck.vectors import unit_rows
+
+    if config.mode != "dev":
+        raise ValueError("pilot diagnostics are dev-only (they are not part of the pre-registered pilot)")
+    p6 = store.load_json("pilot", "report")["checks"]["P6"]
+    rows = stage.load_static("pilot_swap")
+    prompts = [backend.build_prompt([{"role": "user", "content": r["prompt"]}]) for r in rows]
+
+    def rate(texts):
+        return sum(stage.pilot.swap_success(t, r["answer_a"], r["answer_b"]) for t, r in zip(texts, rows, strict=True)) / len(rows)
+
+    gen = torch.Generator().manual_seed(config["run"]["seed"])
+    layers = {}
+    for block in sorted(int(b) for b in p6["lens_layer_of"]):
+        lens_layer = p6["lens_layer_of"][str(block)]
+        u_a, u_b = (lens.token_vector(lens_layer, i).float() for i in p6["token_ids"])
+        r = unit_rows(torch.randn(2, u_a.shape[0], generator=gen))
+        c_a, c_b = r[0].to(u_a) * u_a.norm(), r[1].to(u_b) * u_b.norm()
+        success, control, outputs = {}, {}, {}
+        for alpha in stage.ALPHAS:
+            def real(h, _layer, a=alpha):
+                return stage.pilot.swap(h, u_a, u_b, a)
+
+            def ctrl(h, _layer, a=alpha):
+                return stage.pilot.swap(h, c_a, c_b, a)
+
+            outputs[str(alpha)] = stage._generate(backend, prompts, Edit([block], real))
+            success[str(alpha)] = rate(outputs[str(alpha)])
+            control[str(alpha)] = rate(stage._generate(backend, prompts, Edit([block], ctrl)))
+        layers[str(block)] = {"lens_layer": lens_layer, "success": success, "control": control, "outputs": outputs}
+    result = {"mode": "dev", "note": "diagnostic only; not a pilot check, not a finding",
+              "all_layers_success": p6["success"], "layers": layers}
+    store.save_json("pilot_diag", "single_layer_swap", result)
+    return result

@@ -61,6 +61,16 @@ class DevRun:
         rep = diagnose.pilot_diagnostics(self.backend, self.lens, self.config, self.store)
         return {"P4": rep["P4"], "P6": rep["P6"], "zip": str(self.pack("pilot_diag"))}
 
+    def diagnose_swap(self) -> dict:
+        """Dev-only: P6 with the swap at one edit layer at a time (report only)."""
+        from vibecheck import diagnose
+
+        self._ready("pilot")
+        rep = diagnose.single_layer_swap(self.backend, self.lens, self.config, self.store)
+        return {"all_layers_success": rep["all_layers_success"],
+                "layers": {b: {"success": d["success"], "control": d["control"]} for b, d in rep["layers"].items()},
+                "zip": str(self.pack("swap_diag"))}
+
     def check_main_lens(self, main_config) -> dict:
         info = setup.check_main_lens_structure(main_config, self.store)
         return {"layers": info["layers"], "zip": str(self.pack("lens_check"))}

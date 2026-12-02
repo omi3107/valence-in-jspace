@@ -66,3 +66,47 @@ def test_devrun_diagnose_pilot_saves_and_zips(backend, tmp_path, toy_sets):
     got = run.diagnose_pilot()
 
     assert got["zip"].endswith("__pilot_diag.zip") and "P4" in got and "P6" in got
+
+
+# ---- P6: the swap is applied at every edit layer in turn (layers 21 and 22) -----------------
+def test_two_swaps_in_a_row_cancel_at_alpha_1_and_blow_up_france_at_alpha_2():
+    """Why P6 can't pass with 2 edit layers: swap(swap(h)) = h at α=1; at α=2 the France amount
+    goes a -> 5a - 4b (dev numbers: a=45, b=-30 -> 345, so the model says France MORE)."""
+    from vibecheck import pilot
+
+    torch.manual_seed(0)
+    q, _ = torch.linalg.qr(torch.randn(8, 3))
+    u_a, u_b, other = q.T
+    h = (45 * u_a - 30 * u_b + 7 * other)[None]
+
+    twice_1 = pilot.swap(pilot.swap(h, u_a, u_b, 1.0), u_a, u_b, 1.0)
+    twice_2 = diagnose.swap_coefficients(pilot.swap(pilot.swap(h, u_a, u_b, 2.0), u_a, u_b, 2.0), u_a, u_b)
+
+    assert torch.allclose(twice_1, h, atol=1e-4)
+    assert float(twice_2["c_a"]) == pytest.approx(5 * 45 - 4 * -30, rel=1e-4)
+
+
+def test_single_layer_swap_runs_each_edit_layer_alone_and_records_success(backend, tmp_path, toy_sets):
+    cfg, store = _setup(tmp_path, "dev", min_recall=0.0)
+    p6 = _run(backend, cfg, store)["checks"]["P6"]
+
+    rep = diagnose.single_layer_swap(backend, _identity(backend), cfg, store)
+
+    assert set(rep["layers"]) == {str(b) for b in p6["edit_layers"]}
+    for d in rep["layers"].values():
+        assert set(d["success"]) == {"1.0", "2.0"} and set(d["control"]) == {"1.0", "2.0"}
+        assert all(0.0 <= v <= 1.0 for v in d["success"].values())
+        assert len(d["outputs"]["1.0"]) == len(d["outputs"]["2.0"]) == 6
+    assert rep["all_layers_success"] == p6["success"]
+    assert store.load_json("pilot_diag", "single_layer_swap")["mode"] == "dev"
+
+
+def test_devrun_diagnose_swap_saves_and_zips(backend, tmp_path, toy_sets):
+    cfg, store = _setup(tmp_path, "dev", min_recall=0.0)
+    _run(backend, cfg, store)
+    run = DevRun(cfg, store, outbox=tmp_path / "outbox", backend=backend)
+    run.lens = _identity(backend)
+
+    got = run.diagnose_swap()
+
+    assert got["zip"].endswith("__swap_diag.zip") and "layers" in got
