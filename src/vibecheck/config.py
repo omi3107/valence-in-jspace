@@ -1,0 +1,158 @@
+"""Load the one pre-registered config file (spec 01, Config).
+
+Rules:
+- TOML, parsed with the standard library.
+- Required keys must exist; errors name the key.
+- model.enable_thinking must be false (D10).
+- run.mode is "dev" (small model, Colab) or "main" (Qwen3.6-27B, bf16, Modal).
+- The loaded config is read-only and carries the sha256 of the file's bytes.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import tomllib
+from collections.abc import Mapping
+from pathlib import Path
+from types import MappingProxyType
+
+
+class ConfigError(ValueError):
+    """The config file breaks a rule. The message names the key."""
+
+
+class FrozenError(RuntimeError):
+    """A stage that needs a pre-registered (frozen) config got an unfrozen one."""
+
+
+REQUIRED = (
+    "run.run_id",
+    "run.mode",
+    "run.frozen",
+    "run.seed",
+    "model.id",
+    "model.dtype",
+    "model.enable_thinking",
+)
+
+MAIN_MODEL_NAME = "qwen3.6-27b"  # D1; the exact HF org/ID is confirmed in the pilot
+
+# Every key the specs define, by section. A ticket that needs a new key adds it here.
+ALLOWED: dict[str, set[str]] = {
+    "run": {"run_id", "mode", "frozen", "seed"},
+    "model": {"id", "dtype", "enable_thinking"},
+    "generation": {"greedy"},
+    "store": {"root"},
+    "lens": {"kind", "repo_id", "filename", "revision", "layers", "hook", "fit_repo_commit"},
+    "band": {"start", "end", "ablate_layers", "min_recall"},
+    "pilot": {"min_hook_agreement", "min_swap_success"},
+    "data": {
+        "min_stories_per_emotion",
+        "story_max_new_tokens",
+        "n_heldout_generated",
+        "n_heldout_ai_only",
+        "n_neutral",
+        "n_formal_pairs",
+        "n_sentiment",
+        "reply_max_new_tokens",  # T04: frozen Assistant replies + formal/casual rewrites
+        "desk_point_pairs",      # T04: [[bad, kind], ...] points; the bad desk pays more
+        "desk_wordings",         # T04: which insult/kind wording pairs (1-5) to use
+    },
+    "h1": {"n_emotions", "stories_per_emotion", "read_layer", "skip_tokens",
+           "probe_min_accuracy", "min_sign_corr"},
+    "h2": {"k_max", "tol", "n_random_null", "topk"},
+    "h3": {"chats_per_condition", "doses", "ceiling_sample", "ceiling_topk", "n_random_dirs",
+           "max_new_tokens", "fluency_tokens", "n_fluency_prompts", "max_fluency_drop", "min_parse_rate"},
+    "analysis": {"n_bootstrap"},
+    "modal": {"gpu", "timeout_s", "h3_timeout_s"},
+}
+
+
+def _check_known_keys(raw: dict) -> None:
+    for section, body in raw.items():
+        if section not in ALLOWED:
+            raise ConfigError(f"unknown section: {section}")
+        for key in body:
+            if key not in ALLOWED[section]:
+                raise ConfigError(f"unknown key: {section}.{key}")
+
+
+class Config(Mapping):
+    """Read-only view of the config file plus where it came from."""
+
+    def __init__(self, data: dict, path: Path, sha256: str, text: str):
+        self._data = _freeze(data)
+        self.path = path
+        self.sha256 = sha256
+        self.text = text
+
+    def __getitem__(self, key):
+        return self._data[key]
+
+    def __iter__(self):
+        return iter(self._data)
+
+    def __len__(self):
+        return len(self._data)
+
+    @property
+    def mode(self) -> str:
+        return self._data["run"]["mode"]
+
+
+def _freeze(value):
+    if isinstance(value, dict):
+        return MappingProxyType({k: _freeze(v) for k, v in value.items()})
+    if isinstance(value, list):
+        return tuple(_freeze(v) for v in value)
+    return value
+
+
+def _get(raw: dict, dotted: str):
+    node = raw
+    for part in dotted.split("."):
+        if not isinstance(node, dict) or part not in node:
+            raise ConfigError(f"missing required key: {dotted}")
+        node = node[part]
+    return node
+
+
+def _is_main_model(model_id: str) -> bool:
+    return model_id.rsplit("/", 1)[-1].lower() == MAIN_MODEL_NAME
+
+
+def _check_mode(raw: dict) -> None:
+    mode = raw["run"]["mode"]
+    model_id = raw["model"]["id"]
+    if mode == "main":
+        if not _is_main_model(model_id):
+            raise ConfigError(f"model.id must be Qwen3.6-27B in main mode (D1), got {model_id!r}")
+        if raw["model"]["dtype"] != "bfloat16":
+            raise ConfigError("model.dtype must be bfloat16 in main mode (D7)")
+    elif mode == "dev":
+        if _is_main_model(model_id):
+            raise ConfigError("model.id must not be Qwen3.6-27B in dev mode (keeps dev and main apart)")
+    else:
+        raise ConfigError(f"run.mode must be 'dev' or 'main', got {mode!r}")
+
+
+def load_config(path: str | Path) -> Config:
+    path = Path(path)
+    data = path.read_bytes()
+    text = data.decode("utf-8")
+    raw = tomllib.loads(text)
+    _check_known_keys(raw)
+    for key in REQUIRED:
+        _get(raw, key)
+    if raw["model"]["enable_thinking"] is not False:
+        raise ConfigError("model.enable_thinking must be false (D10 is frozen)")
+    _check_mode(raw)
+    return Config(raw, path, hashlib.sha256(data).hexdigest(), text)
+
+
+def require_frozen(config: Config) -> None:
+    """Called first by data, h1, h2, h3. Only download and pilot may run unfrozen."""
+    if config["run"]["frozen"] is not True:
+        raise FrozenError(
+            "config is not frozen: approve the pilot proposals, set run.frozen = true, then rerun"
+        )

@@ -1,0 +1,48 @@
+"""Plain runner: run exactly one stage (spec 01, Plain runner).
+
+Colab (dev run) and the Modal wrappers both call `run_stage`, so a bug fixed in one
+place is fixed everywhere. Usage:
+
+    python -m vibecheck.runner --stage pilot --config configs/config.dev.toml
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib
+from pathlib import Path
+
+from vibecheck.config import Config, load_config, require_frozen
+from vibecheck.store import Store
+
+# Run order (overview §6). `fit_lens` (dev only) is added in T11.
+STAGES: tuple[str, ...] = ("download", "pilot", "data", "h1", "h2", "h3", "analysis")
+
+# Only these may run before the researcher freezes the config.
+UNFROZEN_OK = frozenset({"download", "pilot"})
+
+
+def run_stage(name: str, config: Config, store: Store, backend=None, lens=None) -> None:
+    if name not in STAGES:
+        raise ValueError(f"unknown stage {name!r}; stages are {', '.join(STAGES)}")
+    if name not in UNFROZEN_OK:
+        require_frozen(config)
+    module = importlib.import_module(f"vibecheck.stages.{name}")
+    module.run(backend, lens, config, store)
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Run one pipeline stage.")
+    parser.add_argument("--stage", required=True, choices=STAGES)
+    parser.add_argument("--config", required=True, type=Path)
+    parser.add_argument("--root", type=Path, default=None,
+                        help="results root; default: store.root from the config, else ./results")
+    args = parser.parse_args(argv)
+
+    config = load_config(args.config)
+    root = args.root or Path(config.get("store", {}).get("root", "results"))
+    run_stage(args.stage, config, Store(root, config))
+
+
+if __name__ == "__main__":
+    main()

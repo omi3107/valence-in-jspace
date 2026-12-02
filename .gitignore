@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+# Run outputs (large; copied back from Colab/Modal). Keep reports by choice, not by default.
+results/
+# Never commit secrets
+.env
+*.token

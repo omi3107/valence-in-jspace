@@ -1,0 +1,71 @@
+# Dev run (Step 1): Qwen3-1.7B, fp16, Colab GPU driven from the IDE.
+# Same code as the main run, smaller counts. Results are a pipeline check only, never findings.
+# Qwen3-4B was preferred for realism but needs more compute and time (limitation, spec 01).
+
+[run]
+run_id = "dev-001"
+mode = "dev"
+frozen = false               # rehearse the real procedure: freeze after the dev pilot
+seed = 20261127
+
+[model]
+id = "Qwen/Qwen3-1.7B"
+dtype = "float16"            # T4 has no fast bf16
+enable_thinking = false      # D10, must stay false
+
+[generation]
+greedy = true
+
+[store]
+root = "results"             # 08-code/results/ in the project folder
+
+[lens]
+kind = "fitted"              # fitted with anthropics/jacobian-lens (stage fit_lens)
+# fit_repo_commit = "..."    # pinned when jacobian-lens is first needed (T11)
+
+[band]
+min_recall = 0.5
+
+[pilot]
+min_hook_agreement = 0.8
+min_swap_success = 0.10
+
+[data]
+min_stories_per_emotion = 3
+story_max_new_tokens = 200
+n_heldout_generated = 8
+n_heldout_ai_only = 4
+n_neutral = 10
+n_formal_pairs = 6
+n_sentiment = 10
+reply_max_new_tokens = 64
+desk_point_pairs = [[7, 5]]   # one point gap in dev
+desk_wordings = [1, 2]        # 2 colours x 2 orders x 1 gap x 2 wordings = 8 chats
+
+[h1]
+n_emotions = 6
+stories_per_emotion = 4
+skip_tokens = 10
+probe_min_accuracy = 0.80
+min_sign_corr = 0.7
+
+[h2]
+k_max = 25
+tol = 1e-3
+n_random_null = 20
+topk = 25
+
+[h3]
+chats_per_condition = 8      # colour x order x 2 wordings, one point gap
+doses = [1.0, 1.5, 2.0]
+ceiling_sample = 4
+ceiling_topk = 10
+n_random_dirs = 3
+max_new_tokens = 8
+fluency_tokens = 30
+n_fluency_prompts = 4
+max_fluency_drop = 1.0
+min_parse_rate = 0.9
+
+[analysis]
+n_bootstrap = 1000

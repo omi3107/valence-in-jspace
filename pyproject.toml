@@ -1,0 +1,19 @@
+[project]
+name = "vibecheck"
+version = "0.1.0"
+description = "Core experiment H1-H3: is valence on the J-space? (private)"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = [
+    "gpu: needs the real Qwen3.6-27B on a Modal A100 (pilot only)",
+    "devgpu: needs the dev model on a Colab GPU",
+    "net: needs network access (e.g. tokenizer download)",
+]
+addopts = "-m 'not gpu and not devgpu and not net'"

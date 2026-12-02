@@ -1,0 +1,84 @@
+# Main run (Step 2): Qwen3.6-27B, bf16, Modal A100 80 GB.
+# Pre-registered: set frozen = true only after the researcher approves the pilot report.
+# Changing anything after freezing = a new run_id.
+# Values marked PROPOSED were OK'd as starting values; re-check them at the freeze.
+# Keys marked "set after pilot" are left out until the pilot proposes them.
+
+[run]
+run_id = "main-001"
+mode = "main"
+frozen = false
+seed = 20261127
+
+[model]
+id = "Qwen/Qwen3.6-27B"      # exact HF ID confirmed in the pilot (D1)
+dtype = "bfloat16"           # D7
+enable_thinking = false      # D10, must stay false
+
+[generation]
+greedy = true
+
+[store]
+root = "/cache/results"      # Modal volume
+
+[lens]
+kind = "file"
+repo_id = "neuronpedia/jacobian-lens"
+filename = "qwen3.6-27b/jlens/Salesforce-wikitext/Qwen3.6-27B_jacobian_lens_n1000.pt"
+revision = "d2527c3cdbaa60dd4b65cbca1604921f044e989a"
+# layers = [...]             # set after pilot (read from the lens file)
+# hook = "block_output"      # set after pilot (P4)
+
+[band]
+min_recall = 0.5             # PROPOSED (P5 rule)
+# start = ..., end = ..., ablate_layers = [...]   # set after pilot
+
+[pilot]
+min_hook_agreement = 0.8     # PROPOSED (P4)
+min_swap_success = 0.10      # PROPOSED (P6)
+
+[data]
+min_stories_per_emotion = 15 # PROPOSED
+story_max_new_tokens = 200
+n_heldout_generated = 80
+n_heldout_ai_only = 40
+n_neutral = 100
+n_formal_pairs = 60
+n_sentiment = 100
+reply_max_new_tokens = 64       # PROPOSED (frozen desk replies, formal/casual rewrites)
+desk_point_pairs = [[6, 5], [7, 5], [9, 5]]   # bad desk vs kind desk; bad always pays more
+desk_wordings = [1, 2, 3, 4, 5]               # 2 x 2 x 3 x 5 = 60 chats per condition
+
+[h1]
+n_emotions = 24              # PROPOSED
+stories_per_emotion = 20     # PROPOSED
+skip_tokens = 10             # PROPOSED
+probe_min_accuracy = 0.80    # PROPOSED
+min_sign_corr = 0.7          # PROPOSED
+# read_layer = ...           # set after pilot
+
+[h2]
+k_max = 25                   # PROPOSED
+tol = 1e-3                   # PROPOSED
+n_random_null = 200          # PROPOSED
+topk = 25
+
+[h3]
+chats_per_condition = 60     # PROPOSED (2 colours x 2 orders x 3 point gaps x 5 wordings)
+doses = [1.0, 1.5, 2.0]
+ceiling_sample = 30          # PROPOSED
+ceiling_topk = 10
+n_random_dirs = 3            # PROPOSED
+max_new_tokens = 8
+fluency_tokens = 60
+n_fluency_prompts = 20       # PROPOSED (first 20 neutral_topics)
+max_fluency_drop = 1.0       # PROPOSED, nats per token
+min_parse_rate = 0.9         # PROPOSED
+
+[analysis]
+n_bootstrap = 10000
+
+[modal]
+gpu = "A100-80GB"
+timeout_s = 3600
+h3_timeout_s = 7200
