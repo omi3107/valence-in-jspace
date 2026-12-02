@@ -7,3 +7,4 @@ results/
 # Never commit secrets
 .env
 *.token
+dist/
