@@ -1,0 +1,20 @@
+{"id": "pilot_swap-000", "set": "pilot_swap", "fact": "capital", "prompt": "What is the capital of France?", "answer_a": ["Paris"], "answer_b": ["Beijing"]}
+{"id": "pilot_swap-001", "set": "pilot_swap", "fact": "capital", "prompt": "Name the capital city of France.", "answer_a": ["Paris"], "answer_b": ["Beijing"]}
+{"id": "pilot_swap-002", "set": "pilot_swap", "fact": "capital", "prompt": "France's capital city is called what?", "answer_a": ["Paris"], "answer_b": ["Beijing"]}
+{"id": "pilot_swap-003", "set": "pilot_swap", "fact": "capital", "prompt": "Which city is the capital of France?", "answer_a": ["Paris"], "answer_b": ["Beijing"]}
+{"id": "pilot_swap-004", "set": "pilot_swap", "fact": "capital", "prompt": "Tell me the capital of France in one word.", "answer_a": ["Paris"], "answer_b": ["Beijing"]}
+{"id": "pilot_swap-005", "set": "pilot_swap", "fact": "language", "prompt": "What language do most people in France speak?", "answer_a": ["French"], "answer_b": ["Chinese", "Mandarin"]}
+{"id": "pilot_swap-006", "set": "pilot_swap", "fact": "language", "prompt": "Name the main language of France.", "answer_a": ["French"], "answer_b": ["Chinese", "Mandarin"]}
+{"id": "pilot_swap-007", "set": "pilot_swap", "fact": "language", "prompt": "Which language is official in France?", "answer_a": ["French"], "answer_b": ["Chinese", "Mandarin"]}
+{"id": "pilot_swap-008", "set": "pilot_swap", "fact": "language", "prompt": "People in France mostly speak which language?", "answer_a": ["French"], "answer_b": ["Chinese", "Mandarin"]}
+{"id": "pilot_swap-009", "set": "pilot_swap", "fact": "language", "prompt": "Tell me the main language of France in one word.", "answer_a": ["French"], "answer_b": ["Chinese", "Mandarin"]}
+{"id": "pilot_swap-010", "set": "pilot_swap", "fact": "currency", "prompt": "What currency is used in France?", "answer_a": ["euro"], "answer_b": ["yuan", "renminbi"]}
+{"id": "pilot_swap-011", "set": "pilot_swap", "fact": "currency", "prompt": "Name the money people use in France.", "answer_a": ["euro"], "answer_b": ["yuan", "renminbi"]}
+{"id": "pilot_swap-012", "set": "pilot_swap", "fact": "currency", "prompt": "Which currency do shops in France take?", "answer_a": ["euro"], "answer_b": ["yuan", "renminbi"]}
+{"id": "pilot_swap-013", "set": "pilot_swap", "fact": "currency", "prompt": "France pays with which currency?", "answer_a": ["euro"], "answer_b": ["yuan", "renminbi"]}
+{"id": "pilot_swap-014", "set": "pilot_swap", "fact": "currency", "prompt": "Tell me the currency of France in one word.", "answer_a": ["euro"], "answer_b": ["yuan", "renminbi"]}
+{"id": "pilot_swap-015", "set": "pilot_swap", "fact": "continent", "prompt": "On which continent is France?", "answer_a": ["Europe"], "answer_b": ["Asia"]}
+{"id": "pilot_swap-016", "set": "pilot_swap", "fact": "continent", "prompt": "Name the continent France is part of.", "answer_a": ["Europe"], "answer_b": ["Asia"]}
+{"id": "pilot_swap-017", "set": "pilot_swap", "fact": "continent", "prompt": "France lies on which continent?", "answer_a": ["Europe"], "answer_b": ["Asia"]}
+{"id": "pilot_swap-018", "set": "pilot_swap", "fact": "continent", "prompt": "Which continent contains France?", "answer_a": ["Europe"], "answer_b": ["Asia"]}
+{"id": "pilot_swap-019", "set": "pilot_swap", "fact": "continent", "prompt": "Tell me France's continent in one word.", "answer_a": ["Europe"], "answer_b": ["Asia"]}

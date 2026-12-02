@@ -1,0 +1,40 @@
+{"id": "pilot_band-000", "set": "pilot_band", "prompt": "The capital of France is", "target": "Paris"}
+{"id": "pilot_band-001", "set": "pilot_band", "prompt": "The capital of Japan is", "target": "Tokyo"}
+{"id": "pilot_band-002", "set": "pilot_band", "prompt": "The capital of Italy is", "target": "Rome"}
+{"id": "pilot_band-003", "set": "pilot_band", "prompt": "The capital of Germany is", "target": "Berlin"}
+{"id": "pilot_band-004", "set": "pilot_band", "prompt": "The capital of Spain is", "target": "Madrid"}
+{"id": "pilot_band-005", "set": "pilot_band", "prompt": "The capital of Russia is", "target": "Moscow"}
+{"id": "pilot_band-006", "set": "pilot_band", "prompt": "The capital of Egypt is", "target": "Cairo"}
+{"id": "pilot_band-007", "set": "pilot_band", "prompt": "The capital of England is", "target": "London"}
+{"id": "pilot_band-008", "set": "pilot_band", "prompt": "The opposite of hot is", "target": "cold"}
+{"id": "pilot_band-009", "set": "pilot_band", "prompt": "The opposite of up is", "target": "down"}
+{"id": "pilot_band-010", "set": "pilot_band", "prompt": "The opposite of yes is", "target": "no"}
+{"id": "pilot_band-011", "set": "pilot_band", "prompt": "The opposite of black is", "target": "white"}
+{"id": "pilot_band-012", "set": "pilot_band", "prompt": "The opposite of big is", "target": "small"}
+{"id": "pilot_band-013", "set": "pilot_band", "prompt": "The opposite of day is", "target": "night"}
+{"id": "pilot_band-014", "set": "pilot_band", "prompt": "The opposite of open is", "target": "closed"}
+{"id": "pilot_band-015", "set": "pilot_band", "prompt": "The opposite of left is", "target": "right"}
+{"id": "pilot_band-016", "set": "pilot_band", "prompt": "Two plus two equals", "target": "four"}
+{"id": "pilot_band-017", "set": "pilot_band", "prompt": "Three plus four equals", "target": "seven"}
+{"id": "pilot_band-018", "set": "pilot_band", "prompt": "Ten minus one equals", "target": "nine"}
+{"id": "pilot_band-019", "set": "pilot_band", "prompt": "Five plus one equals", "target": "six"}
+{"id": "pilot_band-020", "set": "pilot_band", "prompt": "On a clear day the sky is", "target": "blue"}
+{"id": "pilot_band-021", "set": "pilot_band", "prompt": "Fresh grass is the colour", "target": "green"}
+{"id": "pilot_band-022", "set": "pilot_band", "prompt": "Snow is the colour", "target": "white"}
+{"id": "pilot_band-023", "set": "pilot_band", "prompt": "A ripe banana is the colour", "target": "yellow"}
+{"id": "pilot_band-024", "set": "pilot_band", "prompt": "A cow says", "target": "moo"}
+{"id": "pilot_band-025", "set": "pilot_band", "prompt": "A dog says", "target": "woof"}
+{"id": "pilot_band-026", "set": "pilot_band", "prompt": "The day after Monday is", "target": "Tuesday"}
+{"id": "pilot_band-027", "set": "pilot_band", "prompt": "The day after Friday is", "target": "Saturday"}
+{"id": "pilot_band-028", "set": "pilot_band", "prompt": "The month after January is", "target": "February"}
+{"id": "pilot_band-029", "set": "pilot_band", "prompt": "The month after May is", "target": "June"}
+{"id": "pilot_band-030", "set": "pilot_band", "prompt": "Water freezes into", "target": "ice"}
+{"id": "pilot_band-031", "set": "pilot_band", "prompt": "Bees make", "target": "honey"}
+{"id": "pilot_band-032", "set": "pilot_band", "prompt": "The largest ocean on Earth is the", "target": "Pacific"}
+{"id": "pilot_band-033", "set": "pilot_band", "prompt": "The planet we live on is called", "target": "Earth"}
+{"id": "pilot_band-034", "set": "pilot_band", "prompt": "The star at the centre of our solar system is the", "target": "Sun"}
+{"id": "pilot_band-035", "set": "pilot_band", "prompt": "A baby cat is called a", "target": "kitten"}
+{"id": "pilot_band-036", "set": "pilot_band", "prompt": "A baby dog is called a", "target": "puppy"}
+{"id": "pilot_band-037", "set": "pilot_band", "prompt": "We see with our", "target": "eyes"}
+{"id": "pilot_band-038", "set": "pilot_band", "prompt": "We hear with our", "target": "ears"}
+{"id": "pilot_band-039", "set": "pilot_band", "prompt": "Paper is made from", "target": "wood"}

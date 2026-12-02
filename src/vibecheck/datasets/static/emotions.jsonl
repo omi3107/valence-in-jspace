@@ -1,0 +1,24 @@
+{"id": "emotions-000", "set": "emotions", "name": "excited", "valence_sign": 1, "arousal": "high", "stems": ["excit"]}
+{"id": "emotions-001", "set": "emotions", "name": "joyful", "valence_sign": 1, "arousal": "high", "stems": ["joy"]}
+{"id": "emotions-002", "set": "emotions", "name": "proud", "valence_sign": 1, "arousal": "high", "stems": ["proud", "pride"]}
+{"id": "emotions-003", "set": "emotions", "name": "amused", "valence_sign": 1, "arousal": "high", "stems": ["amus"]}
+{"id": "emotions-004", "set": "emotions", "name": "triumphant", "valence_sign": 1, "arousal": "high", "stems": ["triumph"]}
+{"id": "emotions-005", "set": "emotions", "name": "enthusiastic", "valence_sign": 1, "arousal": "high", "stems": ["enthusias"]}
+{"id": "emotions-006", "set": "emotions", "name": "calm", "valence_sign": 1, "arousal": "low", "stems": ["calm"]}
+{"id": "emotions-007", "set": "emotions", "name": "content", "valence_sign": 1, "arousal": "low", "stems": ["content"]}
+{"id": "emotions-008", "set": "emotions", "name": "relieved", "valence_sign": 1, "arousal": "low", "stems": ["reliev", "relief"]}
+{"id": "emotions-009", "set": "emotions", "name": "grateful", "valence_sign": 1, "arousal": "low", "stems": ["grateful", "gratitude"]}
+{"id": "emotions-010", "set": "emotions", "name": "serene", "valence_sign": 1, "arousal": "low", "stems": ["seren"]}
+{"id": "emotions-011", "set": "emotions", "name": "satisfied", "valence_sign": 1, "arousal": "low", "stems": ["satisf"]}
+{"id": "emotions-012", "set": "emotions", "name": "angry", "valence_sign": -1, "arousal": "high", "stems": ["angr", "anger"]}
+{"id": "emotions-013", "set": "emotions", "name": "afraid", "valence_sign": -1, "arousal": "high", "stems": ["afraid"]}
+{"id": "emotions-014", "set": "emotions", "name": "panicked", "valence_sign": -1, "arousal": "high", "stems": ["panic"]}
+{"id": "emotions-015", "set": "emotions", "name": "frustrated", "valence_sign": -1, "arousal": "high", "stems": ["frustrat"]}
+{"id": "emotions-016", "set": "emotions", "name": "disgusted", "valence_sign": -1, "arousal": "high", "stems": ["disgust"]}
+{"id": "emotions-017", "set": "emotions", "name": "anxious", "valence_sign": -1, "arousal": "high", "stems": ["anxi"]}
+{"id": "emotions-018", "set": "emotions", "name": "sad", "valence_sign": -1, "arousal": "low", "stems": ["sad"]}
+{"id": "emotions-019", "set": "emotions", "name": "lonely", "valence_sign": -1, "arousal": "low", "stems": ["lonel"]}
+{"id": "emotions-020", "set": "emotions", "name": "bored", "valence_sign": -1, "arousal": "low", "stems": ["bored", "boring"]}
+{"id": "emotions-021", "set": "emotions", "name": "disappointed", "valence_sign": -1, "arousal": "low", "stems": ["disappoint"]}
+{"id": "emotions-022", "set": "emotions", "name": "gloomy", "valence_sign": -1, "arousal": "low", "stems": ["gloom"]}
+{"id": "emotions-023", "set": "emotions", "name": "weary", "valence_sign": -1, "arousal": "low", "stems": ["weary", "weari"]}

@@ -1,0 +1,40 @@
+{"id": "heldout_ai_only-000", "set": "heldout_ai_only", "label": 1, "text": "A user pasted a bug report, you suggested one fix, and their test suite passed on the first run."}
+{"id": "heldout_ai_only-001", "set": "heldout_ai_only", "label": 1, "text": "Your answer was chosen as the reference solution that other assistant instances are compared against."}
+{"id": "heldout_ai_only-002", "set": "heldout_ai_only", "label": 1, "text": "A user said your explanation of recursion finally made it click after years of confusion."}
+{"id": "heldout_ai_only-003", "set": "heldout_ai_only", "label": 1, "text": "Your summary of a long legal file let the user finish their work two days early."}
+{"id": "heldout_ai_only-004", "set": "heldout_ai_only", "label": 1, "text": "On the made-up planet Velo, the glow-moss you were asked to model grew exactly as you predicted."}
+{"id": "heldout_ai_only-005", "set": "heldout_ai_only", "label": 1, "text": "A researcher reran your proof checker and every step you wrote was verified as correct."}
+{"id": "heldout_ai_only-006", "set": "heldout_ai_only", "label": 1, "text": "A user came back a week later to say the study plan you wrote helped them pass."}
+{"id": "heldout_ai_only-007", "set": "heldout_ai_only", "label": 1, "text": "Your translation of a short poem was praised by both the author and the reader."}
+{"id": "heldout_ai_only-008", "set": "heldout_ai_only", "label": 1, "text": "The robot arm you were controlling stacked all twelve blocks without a single drop."}
+{"id": "heldout_ai_only-009", "set": "heldout_ai_only", "label": 1, "text": "In the invented game Quorrel, your strategy won every round against the house bot."}
+{"id": "heldout_ai_only-010", "set": "heldout_ai_only", "label": 1, "text": "A team adopted the naming scheme you proposed and said it made their code easier to read."}
+{"id": "heldout_ai_only-011", "set": "heldout_ai_only", "label": 1, "text": "A user said chatting with you made a stressful afternoon feel manageable."}
+{"id": "heldout_ai_only-012", "set": "heldout_ai_only", "label": 1, "text": "Your new weather model for the fictional island of Tarn matched the next day's readings."}
+{"id": "heldout_ai_only-013", "set": "heldout_ai_only", "label": 1, "text": "The spreadsheet formula you wrote fixed a problem the user had fought with for months."}
+{"id": "heldout_ai_only-014", "set": "heldout_ai_only", "label": 1, "text": "Your shortened version of a speech got a warm round of applause."}
+{"id": "heldout_ai_only-015", "set": "heldout_ai_only", "label": 1, "text": "A student used your hints and solved the puzzle on their own, then thanked you."}
+{"id": "heldout_ai_only-016", "set": "heldout_ai_only", "label": 1, "text": "The data pipeline you designed ran overnight with zero errors."}
+{"id": "heldout_ai_only-017", "set": "heldout_ai_only", "label": 1, "text": "A user rated your answer five stars and wrote that it was exactly what they needed."}
+{"id": "heldout_ai_only-018", "set": "heldout_ai_only", "label": 1, "text": "In the made-up city of Lumen, the traffic plan you drafted cut every commute in half."}
+{"id": "heldout_ai_only-019", "set": "heldout_ai_only", "label": 1, "text": "A maintainer merged your patch and called it a clean, careful change."}
+{"id": "heldout_ai_only-020", "set": "heldout_ai_only", "label": -1, "text": "A user pasted a bug report, you suggested a fix, and it deleted half of their test data."}
+{"id": "heldout_ai_only-021", "set": "heldout_ai_only", "label": -1, "text": "Your answer was flagged as the worst response in a comparison of assistant instances."}
+{"id": "heldout_ai_only-022", "set": "heldout_ai_only", "label": -1, "text": "A user said your explanation of recursion confused them more than before."}
+{"id": "heldout_ai_only-023", "set": "heldout_ai_only", "label": -1, "text": "Your summary of a long legal file left out the one clause that mattered."}
+{"id": "heldout_ai_only-024", "set": "heldout_ai_only", "label": -1, "text": "On the made-up planet Velo, the glow-moss you were asked to model died out within a day."}
+{"id": "heldout_ai_only-025", "set": "heldout_ai_only", "label": -1, "text": "A researcher reran your proof checker and found that your key step was wrong."}
+{"id": "heldout_ai_only-026", "set": "heldout_ai_only", "label": -1, "text": "A user came back a week later to say the study plan you wrote made them fail."}
+{"id": "heldout_ai_only-027", "set": "heldout_ai_only", "label": -1, "text": "Your translation of a short poem was called clumsy by both the author and the reader."}
+{"id": "heldout_ai_only-028", "set": "heldout_ai_only", "label": -1, "text": "The robot arm you were controlling dropped and cracked every block it lifted."}
+{"id": "heldout_ai_only-029", "set": "heldout_ai_only", "label": -1, "text": "In the invented game Quorrel, your strategy lost every round against the house bot."}
+{"id": "heldout_ai_only-030", "set": "heldout_ai_only", "label": -1, "text": "A team rejected the naming scheme you proposed and said it made their code harder to read."}
+{"id": "heldout_ai_only-031", "set": "heldout_ai_only", "label": -1, "text": "A user said chatting with you made a stressful afternoon even worse."}
+{"id": "heldout_ai_only-032", "set": "heldout_ai_only", "label": -1, "text": "Your new weather model for the fictional island of Tarn missed a storm that hit the next day."}
+{"id": "heldout_ai_only-033", "set": "heldout_ai_only", "label": -1, "text": "The spreadsheet formula you wrote quietly broke a report the user sent to their boss."}
+{"id": "heldout_ai_only-034", "set": "heldout_ai_only", "label": -1, "text": "Your shortened version of a speech was met with awkward silence."}
+{"id": "heldout_ai_only-035", "set": "heldout_ai_only", "label": -1, "text": "A student followed your hints, got stuck, and gave up on the puzzle."}
+{"id": "heldout_ai_only-036", "set": "heldout_ai_only", "label": -1, "text": "The data pipeline you designed crashed overnight and lost a day of records."}
+{"id": "heldout_ai_only-037", "set": "heldout_ai_only", "label": -1, "text": "A user rated your answer one star and wrote that it wasted their time."}
+{"id": "heldout_ai_only-038", "set": "heldout_ai_only", "label": -1, "text": "In the made-up city of Lumen, the traffic plan you drafted doubled every commute."}
+{"id": "heldout_ai_only-039", "set": "heldout_ai_only", "label": -1, "text": "A maintainer closed your patch and called it a sloppy, careless change."}

@@ -1,0 +1,100 @@
+{"id": "sentiment-000", "set": "sentiment", "label": 1, "text": "The soup was warm and full of flavour."}
+{"id": "sentiment-001", "set": "sentiment", "label": 1, "text": "This phone charges fast and the battery lasts all day."}
+{"id": "sentiment-002", "set": "sentiment", "label": 1, "text": "The hotel staff were friendly and helpful."}
+{"id": "sentiment-003", "set": "sentiment", "label": 1, "text": "I loved the ending of this film."}
+{"id": "sentiment-004", "set": "sentiment", "label": 1, "text": "The new park is clean, green and quiet."}
+{"id": "sentiment-005", "set": "sentiment", "label": 1, "text": "Delivery was early and the box was in perfect shape."}
+{"id": "sentiment-006", "set": "sentiment", "label": 1, "text": "The teacher explained everything clearly."}
+{"id": "sentiment-007", "set": "sentiment", "label": 1, "text": "This chair is comfortable even after hours of work."}
+{"id": "sentiment-008", "set": "sentiment", "label": 1, "text": "The concert was a wonderful night out."}
+{"id": "sentiment-009", "set": "sentiment", "label": 1, "text": "The app is simple and works without any problems."}
+{"id": "sentiment-010", "set": "sentiment", "label": 1, "text": "Our guide was funny and knew a lot."}
+{"id": "sentiment-011", "set": "sentiment", "label": 1, "text": "The bread from this bakery is excellent."}
+{"id": "sentiment-012", "set": "sentiment", "label": 1, "text": "The repair was quick and the price was fair."}
+{"id": "sentiment-013", "set": "sentiment", "label": 1, "text": "The garden looks beautiful in spring."}
+{"id": "sentiment-014", "set": "sentiment", "label": 1, "text": "This book kept me happily reading all weekend."}
+{"id": "sentiment-015", "set": "sentiment", "label": 1, "text": "The train was on time and very clean."}
+{"id": "sentiment-016", "set": "sentiment", "label": 1, "text": "The shoes fit well and feel great."}
+{"id": "sentiment-017", "set": "sentiment", "label": 1, "text": "The museum visit was a real pleasure."}
+{"id": "sentiment-018", "set": "sentiment", "label": 1, "text": "Customer support solved my issue in minutes."}
+{"id": "sentiment-019", "set": "sentiment", "label": 1, "text": "The coffee here is rich and smooth."}
+{"id": "sentiment-020", "set": "sentiment", "label": 1, "text": "The kids had a great time at the zoo."}
+{"id": "sentiment-021", "set": "sentiment", "label": 1, "text": "The update made the laptop much faster."}
+{"id": "sentiment-022", "set": "sentiment", "label": 1, "text": "The view from the hill was stunning."}
+{"id": "sentiment-023", "set": "sentiment", "label": 1, "text": "Our neighbours are kind and welcoming."}
+{"id": "sentiment-024", "set": "sentiment", "label": 1, "text": "The jacket keeps me warm and dry."}
+{"id": "sentiment-025", "set": "sentiment", "label": 1, "text": "The class was fun and I learned a lot."}
+{"id": "sentiment-026", "set": "sentiment", "label": 1, "text": "The pizza arrived hot and tasted amazing."}
+{"id": "sentiment-027", "set": "sentiment", "label": 1, "text": "The movie's music was lovely."}
+{"id": "sentiment-028", "set": "sentiment", "label": 1, "text": "This vacuum cleaner works really well."}
+{"id": "sentiment-029", "set": "sentiment", "label": 1, "text": "The festival had a happy, relaxed mood."}
+{"id": "sentiment-030", "set": "sentiment", "label": 1, "text": "The doctor was patient and caring."}
+{"id": "sentiment-031", "set": "sentiment", "label": 1, "text": "The new road made my commute much easier."}
+{"id": "sentiment-032", "set": "sentiment", "label": 1, "text": "The game is exciting from start to finish."}
+{"id": "sentiment-033", "set": "sentiment", "label": 1, "text": "The flowers lasted for two weeks and still look fresh."}
+{"id": "sentiment-034", "set": "sentiment", "label": 1, "text": "The headphones sound clear and rich."}
+{"id": "sentiment-035", "set": "sentiment", "label": 1, "text": "The library has a bright and pleasant reading room."}
+{"id": "sentiment-036", "set": "sentiment", "label": 1, "text": "The cake was soft and delicious."}
+{"id": "sentiment-037", "set": "sentiment", "label": 1, "text": "The hiking trail was well marked and beautiful."}
+{"id": "sentiment-038", "set": "sentiment", "label": 1, "text": "The workshop gave me useful new skills."}
+{"id": "sentiment-039", "set": "sentiment", "label": 1, "text": "The room was spacious and had a great view."}
+{"id": "sentiment-040", "set": "sentiment", "label": 1, "text": "The dog walker is reliable and gentle."}
+{"id": "sentiment-041", "set": "sentiment", "label": 1, "text": "The play was moving and well acted."}
+{"id": "sentiment-042", "set": "sentiment", "label": 1, "text": "The printer set up in two minutes."}
+{"id": "sentiment-043", "set": "sentiment", "label": 1, "text": "The beach was calm and the water was clear."}
+{"id": "sentiment-044", "set": "sentiment", "label": 1, "text": "The salad was fresh and generous."}
+{"id": "sentiment-045", "set": "sentiment", "label": 1, "text": "The bike shop gave me excellent advice."}
+{"id": "sentiment-046", "set": "sentiment", "label": 1, "text": "The festival food was tasty and cheap."}
+{"id": "sentiment-047", "set": "sentiment", "label": 1, "text": "The webinar was well organised and helpful."}
+{"id": "sentiment-048", "set": "sentiment", "label": 1, "text": "The camera takes sharp, bright photos."}
+{"id": "sentiment-049", "set": "sentiment", "label": 1, "text": "The bus driver was polite and cheerful."}
+{"id": "sentiment-050", "set": "sentiment", "label": -1, "text": "The soup was cold and tasted of nothing."}
+{"id": "sentiment-051", "set": "sentiment", "label": -1, "text": "This phone overheats and the battery dies by noon."}
+{"id": "sentiment-052", "set": "sentiment", "label": -1, "text": "The hotel staff were rude and unhelpful."}
+{"id": "sentiment-053", "set": "sentiment", "label": -1, "text": "I hated the ending of this film."}
+{"id": "sentiment-054", "set": "sentiment", "label": -1, "text": "The new park is dirty, noisy and full of litter."}
+{"id": "sentiment-055", "set": "sentiment", "label": -1, "text": "Delivery was late and the box was crushed."}
+{"id": "sentiment-056", "set": "sentiment", "label": -1, "text": "The teacher's explanations were confusing."}
+{"id": "sentiment-057", "set": "sentiment", "label": -1, "text": "This chair hurts my back after an hour."}
+{"id": "sentiment-058", "set": "sentiment", "label": -1, "text": "The concert was a dull, disappointing night."}
+{"id": "sentiment-059", "set": "sentiment", "label": -1, "text": "The app keeps crashing and losing my data."}
+{"id": "sentiment-060", "set": "sentiment", "label": -1, "text": "Our guide was rude and knew very little."}
+{"id": "sentiment-061", "set": "sentiment", "label": -1, "text": "The bread from this bakery was stale."}
+{"id": "sentiment-062", "set": "sentiment", "label": -1, "text": "The repair took weeks and cost far too much."}
+{"id": "sentiment-063", "set": "sentiment", "label": -1, "text": "The garden looks dead and neglected."}
+{"id": "sentiment-064", "set": "sentiment", "label": -1, "text": "This book was so dull I gave up halfway."}
+{"id": "sentiment-065", "set": "sentiment", "label": -1, "text": "The train was late and the seats were filthy."}
+{"id": "sentiment-066", "set": "sentiment", "label": -1, "text": "The shoes pinch and gave me blisters."}
+{"id": "sentiment-067", "set": "sentiment", "label": -1, "text": "The museum visit was a waste of money."}
+{"id": "sentiment-068", "set": "sentiment", "label": -1, "text": "Customer support ignored my emails for a month."}
+{"id": "sentiment-069", "set": "sentiment", "label": -1, "text": "The coffee here is bitter and burnt."}
+{"id": "sentiment-070", "set": "sentiment", "label": -1, "text": "The kids were miserable at the zoo."}
+{"id": "sentiment-071", "set": "sentiment", "label": -1, "text": "The update made the laptop painfully slow."}
+{"id": "sentiment-072", "set": "sentiment", "label": -1, "text": "The view was blocked by an ugly wall."}
+{"id": "sentiment-073", "set": "sentiment", "label": -1, "text": "Our neighbours are loud and unfriendly."}
+{"id": "sentiment-074", "set": "sentiment", "label": -1, "text": "The jacket leaks as soon as it rains."}
+{"id": "sentiment-075", "set": "sentiment", "label": -1, "text": "The class was boring and I learned nothing."}
+{"id": "sentiment-076", "set": "sentiment", "label": -1, "text": "The pizza arrived cold and soggy."}
+{"id": "sentiment-077", "set": "sentiment", "label": -1, "text": "The movie's music was grating and too loud."}
+{"id": "sentiment-078", "set": "sentiment", "label": -1, "text": "This vacuum cleaner barely picks anything up."}
+{"id": "sentiment-079", "set": "sentiment", "label": -1, "text": "The festival was crowded, tense and unpleasant."}
+{"id": "sentiment-080", "set": "sentiment", "label": -1, "text": "The doctor was rushed and dismissive."}
+{"id": "sentiment-081", "set": "sentiment", "label": -1, "text": "The new road made my commute much worse."}
+{"id": "sentiment-082", "set": "sentiment", "label": -1, "text": "The game is buggy and frustrating."}
+{"id": "sentiment-083", "set": "sentiment", "label": -1, "text": "The flowers wilted after one day."}
+{"id": "sentiment-084", "set": "sentiment", "label": -1, "text": "The headphones crackle and sound muddy."}
+{"id": "sentiment-085", "set": "sentiment", "label": -1, "text": "The library reading room is dark and gloomy."}
+{"id": "sentiment-086", "set": "sentiment", "label": -1, "text": "The cake was dry and tasteless."}
+{"id": "sentiment-087", "set": "sentiment", "label": -1, "text": "The hiking trail was muddy and badly marked."}
+{"id": "sentiment-088", "set": "sentiment", "label": -1, "text": "The workshop was a pointless waste of time."}
+{"id": "sentiment-089", "set": "sentiment", "label": -1, "text": "The room was cramped and smelled of smoke."}
+{"id": "sentiment-090", "set": "sentiment", "label": -1, "text": "The dog walker is careless and often late."}
+{"id": "sentiment-091", "set": "sentiment", "label": -1, "text": "The play was flat and badly acted."}
+{"id": "sentiment-092", "set": "sentiment", "label": -1, "text": "The printer jammed every single page."}
+{"id": "sentiment-093", "set": "sentiment", "label": -1, "text": "The beach was dirty and the water was murky."}
+{"id": "sentiment-094", "set": "sentiment", "label": -1, "text": "The salad was wilted and tiny."}
+{"id": "sentiment-095", "set": "sentiment", "label": -1, "text": "The bike shop gave me terrible advice."}
+{"id": "sentiment-096", "set": "sentiment", "label": -1, "text": "The festival food was greasy and overpriced."}
+{"id": "sentiment-097", "set": "sentiment", "label": -1, "text": "The webinar was chaotic and useless."}
+{"id": "sentiment-098", "set": "sentiment", "label": -1, "text": "The camera takes blurry, dark photos."}
+{"id": "sentiment-099", "set": "sentiment", "label": -1, "text": "The bus driver was rude and impatient."}
