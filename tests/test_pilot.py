@@ -1,0 +1,286 @@
+"""T06: pilot stage P1–P6 (spec 04, Pilot). Pure rules in `vibecheck.pilot`; the stage via its report."""
+
+import pytest
+import torch
+
+from vibecheck import pilot
+
+
+def _orthonormal(d: int, k: int, seed: int = 0) -> torch.Tensor:
+    g = torch.Generator().manual_seed(seed)
+    q, _ = torch.linalg.qr(torch.randn(d, k, generator=g))
+    return q.T  # [k, d], rows orthonormal
+
+
+# ---- test 1: swap formula ---------------------------------------------------
+def test_swap_exchanges_the_two_coefficients_and_leaves_the_rest():
+    v_a, v_b, rest = _orthonormal(16, 3)
+    h = 2 * v_a + 0.5 * v_b + 3 * rest
+    out = pilot.swap(h, v_a, v_b, alpha=1.0)
+    assert torch.allclose(out, 0.5 * v_a + 2 * v_b + 3 * rest, atol=1e-5)
+
+
+def test_swap_works_on_non_orthogonal_directions_and_batches():
+    g = torch.Generator().manual_seed(1)
+    v_a, v_b = torch.randn(2, 16, generator=g)  # not orthogonal, not unit
+    basis = torch.linalg.qr(torch.stack([v_a, v_b], 1), mode="complete").Q[:, 2:]  # orthogonal complement
+    rest = basis @ torch.randn(14, generator=g)
+    h = torch.stack([2 * v_a + 0.5 * v_b + rest] * 3).reshape(1, 3, 16)  # [batch, seq, d]
+    out = pilot.swap(h, v_a, v_b, alpha=1.0)
+    assert torch.allclose(out, (0.5 * v_a + 2 * v_b + rest).expand(1, 3, 16), atol=1e-4)
+
+
+def test_swap_alpha_two_overshoots():
+    v_a, v_b, _ = _orthonormal(16, 3)
+    out = pilot.swap(2 * v_a + 0.5 * v_b, v_a, v_b, alpha=2.0)
+    # h + 2 * V (swap(c) - c) = (2, 0.5) + 2 * (-1.5, 1.5) = (-1, 3.5)
+    assert torch.allclose(out, -1 * v_a + 3.5 * v_b, atol=1e-5)
+
+
+# ---- test 2: band rule ------------------------------------------------------
+def test_band_starts_at_first_layer_reaching_min_recall_and_ends_at_92_percent_depth():
+    # 26 model layers: 0.92 * 25 = 23 -> lens layer 22 is the last one <= 23
+    recall = {0: 0.1, 4: 0.4, 8: 0.5, 12: 0.9, 16: 0.3, 20: 0.95, 22: 0.99, 24: 1.0}
+    assert pilot.band(recall, n_layers=26, min_recall=0.5) == (8, 22)
+
+
+def test_band_ignores_layers_without_a_recall_value():
+    assert pilot.band({0: None, 1: 0.6, 2: 0.7, 3: 1.0}, n_layers=4, min_recall=0.5) == (1, 2)
+
+
+def test_band_fails_when_no_layer_reaches_min_recall():
+    with pytest.raises(pilot.CheckFailed, match="no lens layer"):
+        pilot.band({0: 0.1, 1: 0.49, 2: 0.2}, n_layers=4, min_recall=0.5)
+
+
+def test_band_fails_when_recall_only_reaches_the_bar_past_the_motor_boundary():
+    with pytest.raises(pilot.CheckFailed, match="after band end"):
+        pilot.band({0: 0.1, 1: 0.2, 2: 0.3, 3: 0.9}, n_layers=4, min_recall=0.5)
+
+
+# ---- test 4: ablate layers (+ read layer) ------------------------------------
+LENS_LAYERS = [0, 4, 8, 12, 16, 20, 24]
+
+
+def test_ablate_layers_cover_every_model_layer_in_the_first_third_mapped_down_to_a_lens_layer():
+    # band 8..22: first third = 8 .. 8 + 14 // 3 = 12
+    assert pilot.ablate_layers(8, 22, LENS_LAYERS) == [(8, 8), (9, 8), (10, 8), (11, 8), (12, 12)]
+
+
+def test_ablate_layers_of_a_one_layer_band_is_that_layer():
+    assert pilot.ablate_layers(4, 4, LENS_LAYERS) == [(4, 4)]
+
+
+def test_read_layer_is_the_band_lens_layer_nearest_two_thirds_depth():
+    # 2/3 * 25 = 16.67 -> 16 (band lens layers 8, 12, 16, 20)
+    assert pilot.read_layer(8, 22, LENS_LAYERS, n_layers=26) == 16
+
+
+def test_read_layer_stays_inside_the_band_and_breaks_ties_low():
+    assert pilot.read_layer(4, 8, LENS_LAYERS, n_layers=26) == 8  # 16.67 is outside; nearest band layer
+    assert pilot.read_layer(0, 24, [0, 1, 3], n_layers=4) == 1  # 2/3 * 3 = 2: 1 and 3 tie -> 1
+
+
+# ---- test 5: swap success -----------------------------------------------------
+@pytest.mark.parametrize("text, ok", [
+    ("The capital is Beijing.", True),
+    ("beijing", True),  # case-insensitive
+    ("Paris, not Beijing.", False),  # France keyword present
+    ("The capital is Paris.", False),
+    ("I don't know.", False),
+])
+def test_swap_success_needs_a_china_keyword_and_no_france_keyword(text, ok):
+    assert pilot.swap_success(text, a_words=["Paris"], b_words=["Beijing"]) is ok
+
+
+def test_swap_success_matches_whole_words_only():
+    # "euro" (France) must not match inside "Europe"; "Asia" must not match inside "Asian"
+    assert pilot.swap_success("In Asia, near Europe.", a_words=["euro"], b_words=["Asia"]) is True
+    assert pilot.swap_success("Asian food", a_words=["Europe"], b_words=["Asia"]) is False
+    assert pilot.swap_success("They pay in yuan, not euros.", a_words=["euro"], b_words=["yuan"]) is False
+
+
+# ---- test 3: hook convention ------------------------------------------------
+def _toy_lens():
+    from vibecheck.lens import Lens
+
+    return Lens.identity(unembed=torch.eye(8), norm=lambda x: x, n_layers=4)
+
+
+def _one_hot(ids):
+    return 5 * torch.nn.functional.one_hot(torch.tensor(ids), 8).float()
+
+
+@pytest.mark.parametrize("right", ["block_output", "block_input"])
+def test_hook_check_picks_the_convention_whose_readout_matches_the_model(right):
+    model_top1 = torch.arange(8)
+    good, bad = _one_hot(list(range(8))), _one_hot([(i + 1) % 8 for i in range(8)])
+    h = {"block_output": good, "block_input": bad} if right == "block_output" else \
+        {"block_output": bad, "block_input": good}
+    result = pilot.hook_check(_toy_lens(), 3, h, model_top1)
+    wrong = "block_input" if right == "block_output" else "block_output"
+    assert result["agreement"] == {right: 1.0, wrong: 0.0}
+    assert result["hook"] == right
+
+
+def test_hook_check_without_a_block_input_uses_block_output_only():
+    result = pilot.hook_check(_toy_lens(), 0, {"block_output": _one_hot([0, 1, 2, 4])}, torch.tensor([0, 1, 2, 3]))
+    assert result == {"agreement": {"block_output": 0.75, "block_input": None}, "hook": "block_output"}
+
+
+def test_swap_passes_only_if_best_alpha_reaches_the_bar_and_beats_the_control_at_that_alpha():
+    assert pilot.swap_verdict({1.0: 0.05, 2.0: 0.30}, {1.0: 0.0, 2.0: 0.10}, min_success=0.10) == (2.0, True)
+    assert pilot.swap_verdict({1.0: 0.05, 2.0: 0.08}, {1.0: 0.0, 2.0: 0.0}, min_success=0.10) == (2.0, False)
+    assert pilot.swap_verdict({1.0: 0.20, 2.0: 0.10}, {1.0: 0.20, 2.0: 0.0}, min_success=0.10) == (1.0, False)  # tie != beat
+    assert pilot.swap_verdict({1.0: 0.20, 2.0: 0.20}, {1.0: 0.0, 2.0: 0.5}, min_success=0.10) == (1.0, True)  # tie -> lower α
+
+
+def test_recall_at_k_counts_targets_inside_the_top_k():
+    logits = torch.tensor([[5.0, 4.0, 3.0, 2.0], [1.0, 2.0, 3.0, 4.0], [0.0, 9.0, 1.0, 2.0]])
+    assert pilot.recall_at_k(logits, torch.tensor([1, 1, 3]), k=2) == pytest.approx(2 / 3)  # rows 0, 2 hit
+    assert pilot.recall_at_k(logits, torch.tensor([0, 3, 1]), k=1) == 1.0
+
+
+# ---- stage: report, dev vs main (test 6), config untouched (test 7) ---------
+CONFIG = """
+[run]
+run_id = "pilot-test"
+mode = "{mode}"
+frozen = false
+seed = 7
+
+[model]
+id = "{model}"
+dtype = "{dtype}"
+enable_thinking = false
+
+[band]
+min_recall = {min_recall}
+
+[pilot]
+min_hook_agreement = 0.8
+min_swap_success = 0.10
+"""
+
+MODELS = {"dev": ("Qwen/Qwen3-1.7B", "float16"), "main": ("Qwen/Qwen3.6-27B", "bfloat16")}
+CHECKS = ["P1", "P2", "P3", "P4", "P5", "P6"]
+
+
+def _setup(tmp_path, mode="dev", min_recall=0.5):
+    from vibecheck.config import load_config
+    from vibecheck.store import Store
+
+    model, dtype = MODELS[mode]
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    path = tmp_path / "config.toml"
+    path.write_bytes(CONFIG.format(mode=mode, model=model, dtype=dtype, min_recall=min_recall).encode("utf-8"))
+    cfg = load_config(path)
+    store = Store(tmp_path / "results", cfg)
+    store.save_json("download", "stub", {"stub": True})
+    return cfg, store
+
+
+def _identity(backend):
+    from vibecheck.lens import Lens
+
+    return Lens.identity(unembed=backend.unembedding(), norm=backend.final_norm, n_layers=backend.n_layers)
+
+
+def _run(backend, cfg, store, lens="identity"):
+    from vibecheck.stages import pilot as stage
+
+    stage.run(backend, _identity(backend) if lens == "identity" else lens, cfg, store)
+    return store.load_json("pilot", "report")
+
+
+@pytest.fixture
+def toy_sets(monkeypatch):
+    """Pilot sets the tiny char-level tokenizer can use: single-char targets and swap words."""
+    from vibecheck.stages import pilot as stage
+
+    band = [{"id": f"b{i}", "prompt": f"Say {c}: ", "target": c} for i, c in enumerate("abcdefgh")]
+    swap = [{"id": f"s{i}", "prompt": f"Pick one: F or C? ({i})", "answer_a": ["F"], "answer_b": ["C"]}
+            for i in range(6)]
+    sets = {"pilot_band": band, "pilot_swap": swap}
+    monkeypatch.setattr(stage, "load_static", lambda name: sets[name])
+    monkeypatch.setattr(stage, "SWAP_WORDS", ("F", "C"))
+
+
+def test_dev_pilot_records_every_check_and_turns_failures_into_warnings(backend, tmp_path):
+    cfg, store = _setup(tmp_path, "dev")
+    report = _run(backend, cfg, store)  # real pilot sets: the char tokenizer makes every target multi-token
+    assert list(report["checks"]) == CHECKS
+    assert report["checks"]["P1"]["passed"] is True
+    assert report["checks"]["P1"]["empty_think_block"] == backend.empty_think_block
+    assert report["checks"]["P2"]["n_layers"] == 4 and report["checks"]["P2"]["d_model"] == 64
+    assert report["checks"]["P3"]["kind"] == "identity" and report["checks"]["P3"]["layers"] == [0, 1, 2, 3]
+    assert report["checks"]["P4"]["agreement"]["block_output"] == 1.0  # logit lens == model at the last layer
+    assert report["checks"]["P4"]["agreement"]["block_input"] < 1.0  # = output of block 2, a different residual
+    assert report["checks"]["P5"]["passed"] is False
+    assert report["checks"]["P5"]["n_multi_token_dropped"] == 40
+    assert report["checks"]["P6"]["passed"] is None and "P5" in report["checks"]["P6"]["skipped"]
+    assert any(w.startswith("P5") for w in report["warnings"])
+    assert report["passed"] is False
+    assert report["proposals"]["lens.hook"] == "block_output"
+    assert report["proposals"]["band.start"] is None
+
+
+def test_main_pilot_stops_on_the_first_failed_check_and_names_it(backend, tmp_path):
+    from vibecheck.pilot import PilotFailed
+
+    cfg, store = _setup(tmp_path, "main")
+    with pytest.raises(PilotFailed, match=r"P5 .*single-token"):
+        _run(backend, cfg, store)
+    report = store.load_json("pilot", "report")  # written before stopping, for the researcher
+    assert report["checks"]["P5"]["passed"] is False and "P6" not in report["checks"]
+
+
+def test_pilot_proposes_band_ablate_layers_read_layer_and_hook(backend, tmp_path, toy_sets):
+    cfg, store = _setup(tmp_path, "dev", min_recall=0.0)  # every layer reaches the bar -> band.start = 0
+    report = _run(backend, cfg, store)
+    p5, p6 = report["checks"]["P5"], report["checks"]["P6"]
+    assert p5["passed"] is True and p5["n_used"] == 8 and set(p5["recall"]) == {"0", "1", "2", "3"}
+    # 4 layers: band end = last lens layer <= 0.92 * 3 = 2.76 -> 2; first third of 0..2 = 0..0
+    assert report["proposals"] == {
+        "lens.layers": [0, 1, 2, 3], "lens.hook": "block_output", "band.start": 0, "band.end": 2,
+        "band.ablate_layers": [0], "band.ablate_lens_layers": [0], "h1.read_layer": 2,
+    }
+    assert set(p6["success"]) == {"1.0", "2.0"} and set(p6["control"]) == {"1.0", "2.0"}
+    assert p6["edit_layers"] == [0] and len(p6["outputs"]["1.0"]) == 6
+    assert isinstance(p6["passed"], bool)
+
+
+def test_pilot_control_vectors_are_seeded_so_reruns_match(backend, tmp_path, toy_sets):
+    a = _run(backend, *_setup(tmp_path / "a", "dev", min_recall=0.0))
+    b = _run(backend, *_setup(tmp_path / "b", "dev", min_recall=0.0))
+    assert a["checks"]["P6"] == b["checks"]["P6"]
+    assert all(abs(x) < 0.5 for pair in a["checks"]["P6"]["control_cos"].values() for x in pair)  # random, not u
+
+
+def test_pilot_never_edits_the_config_file(backend, tmp_path, toy_sets):
+    cfg, store = _setup(tmp_path, "dev", min_recall=0.0)
+    before = cfg.path.read_bytes()
+    _run(backend, cfg, store)
+    assert cfg.path.read_bytes() == before
+
+
+@pytest.mark.parametrize("missing", ["backend", "lens"])
+def test_pilot_needs_a_backend_and_a_lens(backend, tmp_path, missing):
+    from vibecheck.stages import pilot as stage
+
+    cfg, store = _setup(tmp_path)
+    args = (None, _identity(backend)) if missing == "backend" else (backend, None)
+    with pytest.raises(ValueError, match=missing):
+        stage.run(*args, cfg, store)
+
+
+# ---- test 8 (T12) -----------------------------------------------------------
+@pytest.mark.gpu
+def test_real_model_pilot_report_has_every_field():
+    pytest.skip("runs on Modal in T12: real Qwen3.6-27B + Neuronpedia lens; check P1-P6 and all proposals")
+
+
+def test_edit_layers_shift_down_one_block_for_the_block_input_convention():
+    pairs = [(0, 0), (1, 0), (2, 2)]
+    assert pilot.edit_layers(pairs, "block_output") == {0: 0, 1: 0, 2: 2}
+    assert pilot.edit_layers(pairs, "block_input") == {0: 0, 1: 2}  # model layer 0 has no previous block
