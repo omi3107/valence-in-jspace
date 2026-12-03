@@ -284,3 +284,24 @@ def test_edit_layers_shift_down_one_block_for_the_block_input_convention():
     pairs = [(0, 0), (1, 0), (2, 2)]
     assert pilot.edit_layers(pairs, "block_output") == {0: 0, 1: 0, 2: 2}
     assert pilot.edit_layers(pairs, "block_input") == {0: 0, 1: 2}  # model layer 0 has no previous block
+
+
+def test_p6_swaps_at_the_first_edit_layer_only(backend, tmp_path, toy_sets, monkeypatch):
+    """Two swaps in a row undo each other (swap(swap(h)) = h at α=1; dev-001 P6 = 0%). The swap
+    is a one-off edit at the first edit layer; later layers carry it (dev-001: 0.75 at layer 21 alone)."""
+    from vibecheck.stages import pilot as stage
+
+    monkeypatch.setattr(stage.pilot, "ablate_layers", lambda start, end, lens_layers: [(0, 0), (1, 1)])
+    seen, generate = [], backend.generate
+
+    def spy(prompts, edit=None, **kw):
+        seen.append(None if edit is None else list(edit.layers))
+        return generate(prompts, edit=edit, **kw)
+
+    monkeypatch.setattr(backend, "generate", spy)
+    cfg, store = _setup(tmp_path, "dev", min_recall=0.0)
+    p6 = _run(backend, cfg, store)["checks"]["P6"]
+
+    assert p6["edit_layers"] == [0] and p6["lens_layer_of"] == {"0": 0}
+    assert p6["band_edit_layers"] == [0, 1]  # still recorded: H2/H3 erase at all of them
+    assert {tuple(s) for s in seen if s is not None} == {(0,)}

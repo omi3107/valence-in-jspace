@@ -227,7 +227,13 @@ def _p6_swap(backend, lens, rows, hook: str, band: tuple[int, int], seed: int, c
     if bad:
         return c.record("P6", "france_china_swap", False, reason=f"swap words not single tokens: {bad}")
     pairs = pilot.ablate_layers(*band, lens.layers)
-    edit_at = pilot.edit_layers(pairs, hook)
+    band_edit = pilot.edit_layers(pairs, hook)
+    # One swap, at the first edit layer only: later layers carry it. A swap at every edit layer in
+    # turn undoes itself (swap(swap(h)) = h at α=1; dev-001 P6 = 0% -> 0.75 at layer 21 alone).
+    if not band_edit:
+        return c.record("P6", "france_china_swap", False, reason="no block to edit for this band and hook")
+    first = min(band_edit)
+    edit_at = {first: band_edit[first]}
     real = {lens_layer: (lens.token_vector(lens_layer, ids[0]).float(), lens.token_vector(lens_layer, ids[1]).float())
             for lens_layer in sorted(set(edit_at.values()))}
     gen = torch.Generator().manual_seed(seed)
@@ -251,7 +257,7 @@ def _p6_swap(backend, lens, rows, hook: str, band: tuple[int, int], seed: int, c
         success[alpha] = rate(outputs[str(alpha)])
         ctrl[alpha] = rate(_generate(backend, prompts, edit(control, alpha)))
     best, passed = pilot.swap_verdict(success, ctrl, c.thresholds["pilot.min_swap_success"])
-    fields = {"words": list(SWAP_WORDS), "token_ids": ids, "hook": hook, "edit_layers": sorted(edit_at),
+    fields = {"words": list(SWAP_WORDS), "token_ids": ids, "hook": hook, "edit_layers": sorted(edit_at), "band_edit_layers": sorted(band_edit),
               "lens_layer_of": {str(k): v for k, v in edit_at.items()}, "n": len(rows),
               "baseline_france_rate": sum(pilot.swap_success(t, r["answer_b"], r["answer_a"])
                                           for t, r in zip(base, rows, strict=True)) / len(rows),
