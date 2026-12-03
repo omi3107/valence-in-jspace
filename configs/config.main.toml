@@ -34,7 +34,8 @@ min_recall = 0.5             # PROPOSED (P5 rule)
 # start = ..., end = ..., ablate_layers = [...]   # set after pilot
 
 [pilot]
-min_hook_agreement = 0.8     # PROPOSED (P4)
+min_hook_agreement = 0.8     # PROPOSED (P4): top-5 bar; top-1 below it = warning only (rule of 2026-12-03)
+min_hook_margin = 0.10       # PROPOSED (P4): better convention beats the other by >= this (top-1)
 min_swap_success = 0.10      # PROPOSED (P6)
 
 [data]

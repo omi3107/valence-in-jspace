@@ -86,14 +86,34 @@ def hook_check(lens, layer: int, h: dict[str, torch.Tensor], model_top1: torch.T
     for each convention. h = {"block_output": [n, d], "block_input": [n, d]} (block_input missing
     when layer = 0: it has no previous block). Picks the better one (ties -> block_output)."""
     agreement: dict[str, float | None] = {}
+    top5: dict[str, float | None] = {}
     for hook in hooks.HOOKS:
         if h.get(hook) is None:
-            agreement[hook] = None
+            agreement[hook] = top5[hook] = None
             continue
-        top1 = lens.readout(h[hook], layer).argmax(-1).cpu()
-        agreement[hook] = float((top1 == model_top1.cpu()).float().mean())
+        logits = lens.readout(h[hook], layer)
+        agreement[hook] = float((logits.argmax(-1).cpu() == model_top1.cpu()).float().mean())
+        top5[hook] = recall_at_k(logits, model_top1, 5)
     best = max((k for k in hooks.HOOKS if agreement[k] is not None), key=lambda k: agreement[k])
-    return {"agreement": agreement, "hook": best}
+    return {"agreement": agreement, "top5": top5, "hook": best}
+
+
+def p4_rule(result: dict, logit_top1: float, min_margin: float, min_top5: float) -> dict:
+    """P4 pass rule (researcher decision 2026-12-03, before any 27B run). The better convention passes if
+    (1) its top-1 agreement beats the other convention's by >= min_margin (skipped when the other has no
+    value, e.g. block_input at layer 0), (2) its top-1 is >= the plain logit lens's top-1 at the same layer,
+    and (3) its top-5 agreement is >= min_top5. Top-1 below min_top5 (the old top-1 bar) is a warning only."""
+    best = result["hook"]
+    other = next(k for k in hooks.HOOKS if k != best)
+    top1, other_top1 = result["agreement"][best], result["agreement"][other]
+    margin = None if other_top1 is None else top1 - other_top1
+    conditions = {"margin": None if margin is None else margin >= min_margin - 1e-9,
+                  "beats_logit_lens": top1 >= logit_top1 - 1e-9,
+                  "top5": result["top5"][best] >= min_top5}
+    failed = [k for k, ok in conditions.items() if ok is False]
+    return {"passed": not failed, "failed": failed, "conditions": conditions, "margin": margin,
+            "margin_skipped": f"{other} has no value: margin not tested" if margin is None else None,
+            "top1_below_bar": top1 < min_top5}
 
 
 def recall_at_k(logits: torch.Tensor, targets: torch.Tensor, k: int) -> float:

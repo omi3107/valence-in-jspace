@@ -99,6 +99,8 @@ Main keys (full list and meaning in each spec). ⚠️ = proposed value, needs t
 | `lens.repo_id`, `lens.filename`, `lens.revision` | `neuronpedia/jacobian-lens`, `qwen3.6-27b/jlens/Salesforce-wikitext/Qwen3.6-27B_jacobian_lens_n1000.pt`, `d2527c3c…` (pinned; file structure checked in pilot) | 04 |
 | `lens.layers` | 🔬 read from the lens file | 04 |
 | `band.start`, `band.end` | 🔬 pilot rule (spec 04) | 04 |
+| `pilot.min_hook_agreement`, `pilot.min_hook_margin` | ⚠️ 0.80 (P4 top-5 bar; top-1 below it = warning), 0.10 (P4 margin between conventions). Rule of 2026-12-03 | 04 |
+| `pilot.min_swap_success` | ⚠️ 0.10 (P6) | 04 |
 | `band.ablate_layers` | first third of the band (derived) | 05 |
 | `h1.read_layer` | 🔬 band layer nearest 2/3 of model depth | 03 |
 | `h1.n_emotions`, `h1.stories_per_emotion` | ⚠️ 24, 20 | 02, 03 |

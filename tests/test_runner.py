@@ -21,6 +21,7 @@ min_recall = 0.5
 
 [pilot]
 min_hook_agreement = 0.8
+min_hook_margin = 0.10
 min_swap_success = 0.10
 """
 

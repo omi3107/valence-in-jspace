@@ -38,6 +38,7 @@ class _Checks:
         self.proposals: dict = {}
         self.thresholds = {"band.min_recall": config["band"]["min_recall"],
                            "pilot.min_hook_agreement": config["pilot"]["min_hook_agreement"],
+                           "pilot.min_hook_margin": config["pilot"]["min_hook_margin"],
                            "pilot.min_swap_success": config["pilot"]["min_swap_success"]}
 
     def record(self, cid: str, name: str, passed: bool | None, **fields) -> None:
@@ -162,14 +163,24 @@ def _p4_hook(backend, lens, rows, c: _Checks) -> str | None:
     except LensError as e:
         c.record("P4", "hook_convention", False, reason=str(e))
         return None
-    bar = c.thresholds["pilot.min_hook_agreement"]
-    best = result["agreement"][result["hook"]]
-    fields = {"layer": last, "n": len(rows), **result}
+    bar, min_margin = c.thresholds["pilot.min_hook_agreement"], c.thresholds["pilot.min_hook_margin"]
+    x = _at(h, last, result["hook"])
+    logit_top1 = float(((backend.final_norm(x) @ backend.unembedding().T).argmax(-1) == model_logits.argmax(-1))
+                       .float().mean())  # plain logit lens, same layer and convention
+    verdict = pilot.p4_rule(result, logit_top1, min_margin=min_margin, min_top5=bar)
+    fields = {"layer": last, "n": len(rows), **result, "logit_lens_top1": logit_top1,
+              "margin": verdict["margin"], "conditions": verdict["conditions"],
+              "thresholds": {"min_hook_margin": min_margin, "min_top5": bar, "top1_warning_bar": bar}}
+    if verdict["margin_skipped"]:
+        fields["margin_skipped"] = verdict["margin_skipped"]
     if last == 0:
         fields["note"] = "last lens layer is 0: block_input has no previous block, not tested"
+    best = result["agreement"][result["hook"]]
+    if verdict["top1_below_bar"]:
+        c.warnings.append(f"P4: top-1 agreement {best:.2f} < {bar} (warning only; rule of 2026-12-03)")
     c.proposals["lens.hook"] = result["hook"]
-    c.record("P4", "hook_convention", best >= bar, **fields,
-             **({} if best >= bar else {"reason": f"best agreement {best:.2f} < {bar}"}))
+    c.record("P4", "hook_convention", verdict["passed"], **fields,
+             **({} if verdict["passed"] else {"reason": "failed: " + ", ".join(verdict["failed"])}))
     return result["hook"]
 
 

@@ -37,7 +37,8 @@ end = 24
 ablate_layers = [21, 22]     # first third of the band
 
 [pilot]
-min_hook_agreement = 0.8
+min_hook_agreement = 0.8      # P4: top-5 bar (top-1 below it = warning only)
+min_hook_margin = 0.10       # P4: rule of 2026-12-03, added after dev-002 ran (re-running dev needs a new run_id)
 min_swap_success = 0.10
 
 [data]

@@ -15,7 +15,7 @@ from test_fit_lens import DEV, fake_fitter
 def make(tmp_path, backend, monkeypatch):
     monkeypatch.setattr("vibecheck.stages.fit_lens.jlens_fitter", fake_fitter())
     p = tmp_path / "dev.toml"
-    p.write_text(DEV + "\n[band]\nmin_recall = 0.5\n\n[pilot]\nmin_hook_agreement = 0.8\nmin_swap_success = 0.1\n",
+    p.write_text(DEV + "\n[band]\nmin_recall = 0.5\n\n[pilot]\nmin_hook_agreement = 0.8\nmin_hook_margin = 0.1\nmin_swap_success = 0.1\n",
                  encoding="utf-8")
     cfg = load_config(p)
     return DevRun(cfg, Store(tmp_path / "runtime" / "results", cfg), outbox=tmp_path / "outbox", backend=backend)

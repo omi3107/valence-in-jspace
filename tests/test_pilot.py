@@ -125,7 +125,72 @@ def test_hook_check_picks_the_convention_whose_readout_matches_the_model(right):
 
 def test_hook_check_without_a_block_input_uses_block_output_only():
     result = pilot.hook_check(_toy_lens(), 0, {"block_output": _one_hot([0, 1, 2, 4])}, torch.tensor([0, 1, 2, 3]))
-    assert result == {"agreement": {"block_output": 0.75, "block_input": None}, "hook": "block_output"}
+    assert result["agreement"] == {"block_output": 0.75, "block_input": None}
+    assert result["top5"] == {"block_output": 1.0, "block_input": None}
+    assert result["hook"] == "block_output"
+
+
+def test_hook_check_reports_top5_agreement_per_convention():
+    x = torch.zeros(2, 8)
+    x[0, 1], x[0, 0] = 9.0, 5.0  # model top-1 (id 0) is 2nd in the lens -> top-5 yes, top-1 no
+    x[1, 3], x[1, 1] = 9.0, -9.0  # model top-1 (id 1) is last in the lens -> outside the top-5
+    result = pilot.hook_check(_toy_lens(), 3, {"block_output": x, "block_input": None}, torch.tensor([0, 1]))
+    assert result["agreement"]["block_output"] == 0.0
+    assert result["top5"]["block_output"] == 0.5
+
+
+# ---- P4 pass rule (researcher decision 2026-12-03, before any 27B run) ------
+P4_BARS = {"min_margin": 0.10, "min_top5": 0.80}
+
+
+def _p4(top1, top5, logit_top1, hook="block_output"):
+    return pilot.p4_rule({"agreement": top1, "top5": top5, "hook": hook}, logit_top1, **P4_BARS)
+
+
+def test_p4_passes_when_margin_logit_lens_and_top5_all_hold():
+    v = _p4({"block_output": 0.6, "block_input": 0.4}, {"block_output": 0.9, "block_input": 0.7}, 0.55)
+    assert v["passed"] is True and v["failed"] == []
+    assert v["conditions"] == {"margin": True, "beats_logit_lens": True, "top5": True}
+    assert v["margin"] == pytest.approx(0.2)
+
+
+def test_p4_fails_when_the_conventions_are_too_close():
+    v = _p4({"block_output": 0.6, "block_input": 0.55}, {"block_output": 0.9, "block_input": 0.9}, 0.5)
+    assert v["passed"] is False and v["failed"] == ["margin"]
+
+
+def test_p4_fails_when_the_lens_is_worse_than_the_plain_logit_lens():
+    v = _p4({"block_output": 0.5, "block_input": 0.2}, {"block_output": 1.0, "block_input": 0.8}, 0.6)
+    assert v["passed"] is False and v["failed"] == ["beats_logit_lens"]
+
+
+def test_p4_equal_to_the_logit_lens_is_enough():
+    v = _p4({"block_output": 0.6, "block_input": 0.2}, {"block_output": 1.0, "block_input": 0.8}, 0.6)
+    assert v["conditions"]["beats_logit_lens"] is True
+
+
+def test_p4_fails_when_top5_is_below_the_bar():
+    v = _p4({"block_output": 0.6, "block_input": 0.2}, {"block_output": 0.75, "block_input": 0.5}, 0.5)
+    assert v["passed"] is False and v["failed"] == ["top5"]
+
+
+def test_p4_skips_the_margin_when_one_convention_has_no_value_and_records_it():
+    v = _p4({"block_output": 0.9, "block_input": None}, {"block_output": 1.0, "block_input": None}, 0.9)
+    assert v["passed"] is True
+    assert v["conditions"]["margin"] is None and v["margin"] is None
+    assert "block_input" in v["margin_skipped"]
+
+
+def test_p4_top1_below_the_old_bar_is_a_warning_only():
+    v = _p4({"block_output": 0.6, "block_input": 0.2}, {"block_output": 1.0, "block_input": 0.8}, 0.5)
+    assert v["passed"] is True
+    assert v["top1_below_bar"] is True  # 0.6 < 0.8 (min_top5 is also the old top-1 bar)
+
+
+def test_p4_dev_001_numbers_fail_only_on_the_logit_lens_condition():
+    """dev-001 (Qwen3-1.7B, 100-prompt lens): top-1 0.475 vs 0.20, logit lens 0.575, top-5 1.0."""
+    v = _p4({"block_output": 0.475, "block_input": 0.20}, {"block_output": 1.0, "block_input": 1.0}, 0.575)
+    assert v["passed"] is False and v["failed"] == ["beats_logit_lens"]
 
 
 def test_swap_passes_only_if_best_alpha_reaches_the_bar_and_beats_the_control_at_that_alpha():
@@ -159,6 +224,7 @@ min_recall = {min_recall}
 
 [pilot]
 min_hook_agreement = 0.8
+min_hook_margin = 0.10
 min_swap_success = 0.10
 """
 
@@ -216,6 +282,11 @@ def test_dev_pilot_records_every_check_and_turns_failures_into_warnings(backend,
     assert report["checks"]["P3"]["kind"] == "identity" and report["checks"]["P3"]["layers"] == [0, 1, 2, 3]
     assert report["checks"]["P4"]["agreement"]["block_output"] == 1.0  # logit lens == model at the last layer
     assert report["checks"]["P4"]["agreement"]["block_input"] < 1.0  # = output of block 2, a different residual
+    p4 = report["checks"]["P4"]
+    assert p4["logit_lens_top1"] == 1.0 and p4["top5"]["block_output"] == 1.0  # identity lens = logit lens
+    assert set(p4["conditions"]) == {"margin", "beats_logit_lens", "top5"}
+    assert p4["thresholds"] == {"min_hook_margin": 0.10, "min_top5": 0.8, "top1_warning_bar": 0.8}
+    assert report["thresholds"]["pilot.min_hook_margin"] == 0.10
     assert report["checks"]["P5"]["passed"] is False
     assert report["checks"]["P5"]["n_multi_token_dropped"] == 40
     assert report["checks"]["P6"]["passed"] is None and "P5" in report["checks"]["P6"]["skipped"]
