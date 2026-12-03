@@ -150,6 +150,7 @@ Anything built differently from a spec, with the reason. Empty = code matches sp
 ## 5. Blockers and open questions
 | Date | Ticket | Blocker / question | Who | Status |
 |---|---|---|---|---|
+| 2026-12-03 | Next dev run | **Before any new Colab dev run:** (1) rebuild `dist/vibecheck-code.zip`, which predates the P4 rule change (dc23692) and still has the old rule; (2) use a new `run.run_id` (e.g. `dev-003`), because `pilot.min_hook_margin` changed the dev config hash and `dev-002` is locked to the old config | researcher | open |
 | 2026-11-28 | T07 | Cross-check of our pursuit vs. `anthropics/jacobian-lens` on a toy input skipped (no network installs). Do it when the repo is first installed | T11 | ✅ resolved 2026-12-02: not possible: the repo (@581d398) has **no** pursuit/OMP/sparse code (all source files read). Our pursuit stays as tested in T07 |
 | 2026-11-28 | T07 | `h1` reads v at block **outputs** of the lens layers and ignores `lens.hook`; `h2` respects it. If the pilot picks `block_input`, v and the lens atoms are one block apart (h2 warns). Fix in h1 (off-limits for T07)? | researcher | ✅ resolved 2026-11-29: h1 now follows `lens.hook` like the pilot and h2 (researcher) |
 | 2026-11-28 | T06 | P3 records the lens file structure only if the caller sets `lens.path` (Lens doesn't store it). T11/T12: set it after `Lens.from_file`, or add `path` to `Lens` | T11/T12 | ✅ resolved 2026-12-02: `Lens.from_file` sets `lens.path` |
