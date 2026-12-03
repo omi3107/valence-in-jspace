@@ -1,7 +1,8 @@
-"""Stage `download` (T11): fetch the model files once and record exactly what was fetched.
+"""Stage `download` (T11, T12): fetch the model files once and record exactly what was fetched.
 
-Writes `download/manifest.json`: model id, resolved revision (the snapshot commit), file sizes.
-On Colab it fills the HF cache before the GPU stages; on Modal (T12) it runs in a CPU-only function.
+Writes `download/manifest.json`: model id, resolved revision (the snapshot commit), file sizes, and
+for a pinned lens file (`lens.kind = "file"`, main run) its repo/filename/revision and size, so the
+GPU stages find it in the cache. On Modal (T12) this runs in a CPU-only function.
 The HF token, if any, comes from the environment (HF_TOKEN) only.
 """
 
@@ -10,6 +11,16 @@ from __future__ import annotations
 from pathlib import Path
 
 from huggingface_hub import snapshot_download
+
+from vibecheck import setup
+
+
+def _lens(config) -> dict | None:
+    lens = config.get("lens", {})
+    if lens.get("kind") != "file":
+        return None
+    local = Path(setup._pinned_file(config))
+    return {k: lens[k] for k in ("repo_id", "filename", "revision")} | {"bytes": local.stat().st_size}
 
 
 def run(backend, lens, config, store) -> None:
@@ -21,4 +32,5 @@ def run(backend, lens, config, store) -> None:
         "revision": snap.name if snap.parent.name == "snapshots" else None,
         "files": files,
         "total_bytes": sum(files.values()),
+        "lens": _lens(config),
     })

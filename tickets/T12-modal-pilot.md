@@ -2,7 +2,7 @@
 
 **Spec:** [01-foundation](../specs/01-foundation.md) (Modal app), [04-jlens-h2](../specs/04-jlens-h2.md) (Pilot), overview §6
 **Blocked by:** T11 (dev run passed)
-**Status:** ready-for-human (researcher launches Modal and approves the freeze; an agent writes the app)
+**Status:** claimed (agent building the app; researcher launches Modal and approves the freeze)
 **Type:** task · **Size:** M · **Runs on:** Modal (CPU for download, A100 80 GB for pilot)
 
 ## What to build

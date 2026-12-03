@@ -168,3 +168,29 @@ def test_fitted_kind_can_load_the_lens_fitted_in_the_pre_freeze_run(tmp_path, ba
 
     assert lens.layers == [0, 2]
     assert lens.path == pre_store.path("fit_lens", "jacobian_lens.pt")
+
+
+def test_download_also_prefetches_the_pinned_lens_file(tmp_path, monkeypatch):
+    """Main run: the lens file is fetched on the CPU function too, so no GPU time is spent on it."""
+    cfg, store = make(tmp_path, 'kind = "file"\nrepo_id = "org/lens"\nfilename = "a/l.pt"\nrevision = "abc"')
+    snap = fake_snapshot(tmp_path)
+    monkeypatch.setattr("vibecheck.stages.download.snapshot_download", lambda **kw: str(snap))
+    local = tmp_path / "l.pt"
+    local.write_bytes(b"y" * 7)
+    calls = []
+    monkeypatch.setattr(setup, "hf_hub_download", lambda **kw: calls.append(kw) or str(local))
+
+    run_stage("download", cfg, store)
+
+    assert calls == [{"repo_id": "org/lens", "filename": "a/l.pt", "revision": "abc"}]
+    m = store.load_json("download", "manifest")
+    assert m["lens"] == {"repo_id": "org/lens", "filename": "a/l.pt", "revision": "abc", "bytes": 7}
+
+
+def test_download_skips_the_lens_when_it_is_not_a_file_lens(tmp_path, monkeypatch):
+    cfg, store = make(tmp_path, 'kind = "fitted"')
+    snap = fake_snapshot(tmp_path)
+    monkeypatch.setattr("vibecheck.stages.download.snapshot_download", lambda **kw: str(snap))
+    monkeypatch.setattr(setup, "hf_hub_download", lambda **kw: pytest.fail("no lens download"))
+    run_stage("download", cfg, store)
+    assert store.load_json("download", "manifest")["lens"] is None

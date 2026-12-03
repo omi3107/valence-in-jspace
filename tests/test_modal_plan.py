@@ -1,0 +1,182 @@
+"""Modal app (T12): the plain-Python plan the Modal wrappers read. Needs no `modal` package.
+
+Ticket tests 3-4: the local entrypoint runs exactly one stage per call; every function declares
+a timeout; download runs without a GPU. Plus: the wrapper body calls the same `runner.run_stage`
+as the plain runner, and the results come back hash-checked.
+"""
+
+import ast
+import json
+from pathlib import Path
+
+import pytest
+
+from vibecheck import modal_plan as plan
+from vibecheck import runner, sync
+from vibecheck.config import load_config
+
+ROOT = Path(__file__).resolve().parents[1]
+MAIN = ROOT / "configs" / "config.main.toml"
+
+DEV = """
+[run]
+run_id = "dev-modal"
+mode = "dev"
+frozen = false
+seed = 1
+
+[model]
+id = "Qwen/Qwen3-1.7B"
+dtype = "float16"
+enable_thinking = false
+"""
+
+
+# ---- ticket test 4: timeouts and GPU ---------------------------------------------------
+def test_every_function_declares_a_timeout_and_download_has_no_gpu():
+    specs = plan.function_specs(load_config(MAIN))
+
+    assert set(specs) == {"download", "pilot", "data", "h1", "h2", "h3"}
+    assert all(isinstance(s["timeout"], int) and s["timeout"] > 0 for s in specs.values())
+    assert specs["download"]["gpu"] is None and specs["download"]["timeout"] == 3600
+    for stage in ("pilot", "data", "h1", "h2"):
+        assert specs[stage] == {"gpu": "A100-80GB", "timeout": 3600}
+    assert specs["h3"] == {"gpu": "A100-80GB", "timeout": 7200}
+
+
+def test_timeouts_and_gpu_follow_the_config(tmp_path):
+    p = tmp_path / "c.toml"
+    p.write_text(DEV + '\n[modal]\ngpu = "H100"\ntimeout_s = 600\nh3_timeout_s = 900\n', encoding="utf-8")
+    specs = plan.function_specs(load_config(p))
+    assert specs["pilot"] == {"gpu": "H100", "timeout": 600}
+    assert specs["h3"] == {"gpu": "H100", "timeout": 900}
+    assert specs["download"] == {"gpu": None, "timeout": 3600}
+
+
+def test_without_a_modal_section_the_spec_defaults_apply(tmp_path):
+    p = tmp_path / "c.toml"
+    p.write_text(DEV, encoding="utf-8")
+    specs = plan.function_specs(load_config(p))
+    assert specs["h1"] == {"gpu": "A100-80GB", "timeout": 3600}
+    assert specs["h3"] == {"gpu": "A100-80GB", "timeout": 7200}
+
+
+def test_the_modal_app_wires_each_function_to_its_own_spec_and_stage():
+    """modal_app.py can't be imported without `modal`; read its source instead."""
+    tree = ast.parse((ROOT / "modal_app.py").read_text(encoding="utf-8"))
+    found = {}
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name in plan.MODAL_STAGES:
+            deco = [d for d in node.decorator_list if isinstance(d, ast.Call)
+                    and ast.unparse(d.func) == "app.function"]
+            assert len(deco) == 1, node.name
+            spread = [ast.unparse(k.value) for k in deco[0].keywords if k.arg is None]
+            named = {k.arg for k in deco[0].keywords if k.arg}
+            assert f"SPECS[{node.name!r}]" in spread, node.name  # **SPECS['<name>']: gpu + timeout
+            assert not named & {"gpu", "timeout"}, node.name  # never set by hand
+            assert f"_run({node.name!r}" in ast.unparse(node), node.name
+            found[node.name] = spread
+    assert set(found) == set(plan.MODAL_STAGES)
+
+
+# ---- ticket test 3: one stage per call -------------------------------------------------
+@pytest.mark.parametrize("stage", ["download", "pilot", "data", "h1", "h2", "h3"])
+def test_entrypoint_accepts_one_modal_stage(stage):
+    assert plan.one_stage(stage) == stage
+
+
+@pytest.mark.parametrize("bad, why", [
+    ("pilot,data", "exactly one"), ("pilot data", "exactly one"), ("all", "unknown"), ("", "exactly one"),
+    ("analysis", "locally"), ("fit_lens", "dev only"),
+])
+def test_entrypoint_refuses_anything_but_one_modal_stage(bad, why):
+    with pytest.raises(ValueError, match=why):
+        plan.one_stage(bad)
+
+
+def test_remote_run_calls_the_runner_for_one_stage_and_returns_a_hash_checked_zip(tmp_path, monkeypatch,
+                                                                                   offline_download):
+    calls = []
+    real = runner.run_stage
+    monkeypatch.setattr(runner, "run_stage", lambda name, *a, **kw: calls.append(name) or real(name, *a, **kw))
+    cfg = DEV.encode("utf-8")
+
+    out = plan.remote_run("download", cfg, root=tmp_path / "volume")
+    blob = out["zip"]
+
+    assert calls == ["download"] and out["error"] is None  # the same stage function as the plain runner, once
+    zpath = tmp_path / "back.zip"
+    zpath.write_bytes(blob)
+    got = sync.unpack(zpath, tmp_path / "local")
+    assert got["run_id"] == "dev-modal"
+    local = tmp_path / "local" / "dev-modal"
+    assert (local / "download" / "manifest.json").exists() and sync.verify(local) == []
+    # the config the remote saw is byte-identical to the local one (same sha256 in the metadata)
+    meta = json.loads((local / "download" / "manifest.json.meta.json").read_text(encoding="utf-8"))
+    import hashlib
+    assert meta["config_sha256"] == hashlib.sha256(cfg).hexdigest()
+
+
+def test_a_failing_stage_still_returns_what_it_wrote_and_the_error(tmp_path, monkeypatch):
+    """Main pilot: a failed check saves the report, then raises. The report must still come back."""
+    def failing(name, config, store, backend=None, lens=None):
+        store.save_json(name, "report", {"passed": False})
+        raise RuntimeError("P4 failed: margin 0.02 < 0.10")
+
+    monkeypatch.setattr(runner, "run_stage", failing)
+    out = plan.remote_run("download", DEV.encode("utf-8"), root=tmp_path / "volume")
+
+    assert "P4 failed" in out["error"] and "RuntimeError" in out["error"]
+    zpath = tmp_path / "back.zip"
+    zpath.write_bytes(out["zip"])
+    sync.unpack(zpath, tmp_path / "local")
+    assert json.loads((tmp_path / "local" / "dev-modal" / "download" / "report.json").read_text())["passed"] is False
+
+
+def test_remote_run_refuses_a_stage_that_does_not_run_on_modal(tmp_path):
+    with pytest.raises(ValueError, match="locally"):
+        plan.remote_run("analysis", DEV.encode("utf-8"), root=tmp_path)
+
+
+def test_remote_run_uses_store_root_from_the_config_by_default(tmp_path, monkeypatch, offline_download):
+    cfg = (DEV + f'\n[store]\nroot = "{(tmp_path / "vol").as_posix()}"\n').encode("utf-8")
+    plan.remote_run("download", cfg)
+    assert (tmp_path / "vol" / "dev-modal" / "download" / "manifest.json").exists()
+
+
+# ---- image pins ------------------------------------------------------------------------
+def test_image_pins_follow_the_lock_file_with_the_gpu_torch_build():
+    pins = plan.image_pins((ROOT / "requirements-lock.txt").read_text(encoding="utf-8"))
+    assert "torch==2.15.0" in pins  # +cpu dropped: the Linux PyPI wheel is the CUDA build
+    for p in ("transformers==5.24.1", "accelerate==1.16.0", "huggingface_hub==2.5.0", "numpy==2.5.5",
+              "safetensors==0.8.0"):
+        assert p in pins
+    names = {p.split("==")[0].lower() for p in pins}
+    assert not names & {"pytest", "iniconfig", "pluggy", "colorama"}  # local test/Windows-only
+    assert all("==" in p and "+" not in p for p in pins)
+
+
+# ---- copy-back on the local side -------------------------------------------------------
+def test_finish_call_saves_the_zip_unpacks_it_and_logs_usage(tmp_path, offline_download):
+    blob = plan.remote_run("download", DEV.encode("utf-8"), root=tmp_path / "volume")["zip"]
+
+    out = plan.finish_call("download", blob, seconds=12.5, gpu=None, dist=tmp_path / "dist",
+                           results=tmp_path / "results")
+
+    assert (tmp_path / "dist" / "dev-modal-download.zip").read_bytes() == blob
+    assert out["run_id"] == "dev-modal" and out["n_files"] >= 1
+    assert sync.verify(tmp_path / "results" / "dev-modal") == []
+    rows = [json.loads(l) for l in (tmp_path / "results" / "modal_usage.jsonl").read_text().splitlines()]
+    assert rows[-1]["stage"] == "download" and rows[-1]["seconds"] == 12.5 and rows[-1]["gpu"] is None
+    assert rows[-1]["run_id"] == "dev-modal"
+
+
+def test_gpu_hours_used_sums_gpu_calls_only(tmp_path):
+    log = tmp_path / "modal_usage.jsonl"
+    log.write_text("\n".join(json.dumps(r) for r in [
+        {"stage": "download", "gpu": None, "seconds": 900},
+        {"stage": "pilot", "gpu": "A100-80GB", "seconds": 1800},
+        {"stage": "pilot", "gpu": "A100-80GB", "seconds": 1800},
+    ]) + "\n", encoding="utf-8")
+    assert plan.gpu_hours_used(log) == pytest.approx(1.0)
+    assert plan.gpu_hours_used(tmp_path / "missing.jsonl") == 0.0
