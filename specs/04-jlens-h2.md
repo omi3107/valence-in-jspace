@@ -80,6 +80,7 @@ Neuronpedia's lens fits only Qwen3.6-27B, so the small dev model has no real J-l
 
 - Derived proposals written to `pilot/report.json`: `band.start`, `band.end`, `band.ablate_layers` (**every model layer** in the first third of the band's range, like J's L38–54; each one is mapped to the nearest lens layer at or below it, whose directions it uses), `h1.read_layer` (band layer nearest 2/3 of depth), `lens.hook`.
 - Any failed check → the stage ends with a clear failure message. The researcher decides what to do.
+- Dev run (T11, Qwen3-1.7B, lens fitted on 100 prompts): P4 failed, 0.475 < 0.8, and was **accepted by the researcher** (2026-12-03). Reason: the lens is not broken. The plain logit lens (no fitting) gets a similar 0.575, and both have the right token in their top-5 100% of the time, so the bar is strict for a small model with a small fit. Dev results are a pipeline check, not findings. The 0.8 bar is **unchanged** for the main run (27B, 1000-prompt lens).
 - Note: J's France→China success was 76–101 of 192 prompts on Claude. The 10% bar is low on purpose, because open models are weaker.
 
 ### H2a: gradient-pursuit split (stage `h2`, per band layer)

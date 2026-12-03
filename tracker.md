@@ -135,6 +135,7 @@ Anything built differently from a spec, with the reason. Empty = code matches sp
 
 | Date | Spec § | Deviation | Reason | Spec updated? |
 |---|---|---|---|---|
+| 2026-12-03 | 04 Pilot P4 | Dev run continues with P4 failed (0.475 < 0.8, `block_output`). Threshold unchanged | Lens fine: logit lens 0.575, top-5 100% for both; strict bar for 1.7B + 100-prompt fit. Researcher accepted 2026-12-03 | ✅ note under spec 04 pilot table |
 | 2026-12-03 | 04 Pilot P6 | P6 swap at the **first** ablate layer only, not "each layer in the first third". Thresholds unchanged. Applies to main (T12) too | Swapping at each layer in turn cancels (proof test `test_two_swaps_in_a_row_cancel…`; dev-001 0% vs 0.75 at layer 21 alone). Researcher decision 2026-12-03 | ✅ spec 04 P6 row reworded |
 | 2026-12-02 | 00 §5, 01 Store | **Freeze needs a new run_id.** Freezing edits the config → new hash → the store refuses the old folder. Pre-freeze run `dev-001` (download, fit_lens, pilot); frozen run `dev-002` (data → analysis) with new key `lens.fit_run_id = "dev-001"` to load the fitted lens. Same pattern for main in T12 | Store rule "changed config = new run_id" vs. "freeze after pilot" | No; ⚠️ researcher to confirm at the dev freeze |
 | 2026-11-29 | 06 Measures `edit_size` / story 15 | Edit size shown only for B@α = C@α (+ ceiling) from `h3/report.json`; D and E sizes are not recorded by h3 (T08/T09), so not reported | T10 may not change h3 | ✅ fixed 2026-12-02 (review S3): h3 reports `ceiling.size_run` for every run; analysis shows it |
