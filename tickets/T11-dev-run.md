@@ -2,7 +2,7 @@
 
 **Spec:** [01-foundation](../specs/01-foundation.md) (Plain runner, dev run), [04-jlens-h2](../specs/04-jlens-h2.md) (Lens in the dev run), [02-datasets](../specs/02-datasets.md) (dev sizes), overview §3 two-step path
 **Blocked by:** T10 (all stages exist), T03, T06 (pilot stage)
-**Status:** ready-for-human (the researcher drives the Colab runtime from the IDE; an agent prepares and checks)
+**Status:** resolved
 **Type:** task · **Size:** L · **Runs on:** Colab free GPU (T4), connected from Antigravity
 
 ## What to build
@@ -22,8 +22,11 @@ A full rehearsal on a small real model before any Modal hour: a thin notebook in
 4. Failed pilot thresholds show as warnings, not crashes.
 
 ## Done when
-- [ ] Every stage completes on Qwen3-1.7B; reports carry `mode: dev` and the "DEV RUN" banner.
-- [ ] Parse rates and run times recorded (to sanity-check the Modal budget).
-- [ ] `05-env-setup/` has the connection, token and jacobian-lens notes.
-- [ ] Appendix note drafted: Qwen3-4B was preferred for realism but needs more compute and time.
-- [ ] No token in any notebook, output or file; nothing pushed anywhere public.
+- [x] Every stage completes on Qwen3-1.7B; reports carry `mode: dev` and the "DEV RUN" banner.
+- [x] Parse rates and run times recorded (to sanity-check the Modal budget).
+- [x] `05-env-setup/` has the connection, token and jacobian-lens notes.
+- [x] Appendix note drafted: Qwen3-4B was preferred for realism but needs more compute and time.
+- [x] No token in any notebook, output or file; nothing pushed anywhere public.
+
+## Comments
+- 2026-12-03: Done. `dev-001`: fit_lens (100 prompts, 7628 s), 27B lens structure check (63 layers, d 5120), pilot (P4 failed 0.475, accepted; P6 fixed to swap at the first edit layer only, then 0.75 vs control 0). Frozen `dev-002`: data → analysis all ran, parse rate 1.0 everywhere, every hash matched. Bugs fixed test-first: sync `.jsonl` growth, P6 double swap. Details: `tracker.md` (2026-12-03), `05-env-setup/T11-colab-connection-and-jlens.md`, appendix draft `07-deliverables/appendix-spec/dev-run-model-note.md`. Next: T12.

@@ -16,7 +16,7 @@ Tracker rules: `docs/agents/issue-tracker.md`. Specs: `08-code/specs/` (start at
 | [T08](T08-erases.md) | Erases for runs A–E, doses, ceiling, fluency gate | 05 | T02, T07 | CPU | L | resolved |
 | [T09](T09-h3-runner.md) | H3 runner: SAY, ACT, sentiment, parsing | 05 | T04, T08 | CPU | M | resolved |
 | [T10](T10-analysis.md) | Analysis: effects, CIs, rules, report | 06 | T09 | CPU | M | resolved |
-| [T11](T11-dev-run.md) | Dev run on Colab from Antigravity (Step 1) | 01, 02, 04 | T10, T03, T06 | Colab T4 | L | ready-for-human |
+| [T11](T11-dev-run.md) | Dev run on Colab from Antigravity (Step 1) | 01, 02, 04 | T10, T03, T06 | Colab T4 | L | resolved |
 | [T12](T12-modal-pilot.md) | Modal app + main pilot (Step 2 starts) | 01, 04 | T11 | Modal CPU + A100 | M | ready-for-human |
 | [T13](T13-main-run.md) | Main run on Qwen3.6-27B + final analysis | 02–06 | T12 + researcher freeze | Modal A100 + CPU | M | ready-for-human |
 
@@ -27,7 +27,7 @@ T01 ─┬─ T02 ─┬─ T04 ─┬─ T05 ─┐
      └─ T03 ─┼───────┼───────┘
              └─ T06 ─┘   (T06 needs T02, T03, T04; T11 also waits for T06)
 ```
-Frontier now: **T11** (dev run on Colab, `ready-for-human`; T01–T10 resolved).
+Frontier now: **T12** (Modal app + main pilot, `ready-for-human`; T01–T11 resolved).
 
 ## Specs in the tracker
 | Spec | Status |
