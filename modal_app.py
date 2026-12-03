@@ -9,7 +9,7 @@ Each call runs the stage on Modal (download on CPU, the rest on the GPU from `[m
 config), then copies the run folder back into `results/<run_id>/` with every sha256 checked and
 appends the call's wall time to `results/modal_usage.jsonl`. `analysis` runs locally, never here.
 All logic lives in `vibecheck.modal_plan` (tested on CPU without `modal`); these wrappers stay thin.
-The HF token comes only from the Modal secret `huggingface` (HF_TOKEN env var).
+The HF token comes only from the Modal secret `huggingface-secret` (HF_TOKEN env var).
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ sys.path.insert(0, str(HERE / "src"))  # local import of the package; in the con
 from vibecheck import modal_plan as plan  # noqa: E402
 from vibecheck.config import load_config  # noqa: E402
 
+HF_SECRET = "huggingface-secret"  # researcher created it under this name (spec 01 says `huggingface`)
 MAIN_CONFIG = HERE / "configs" / "config.main.toml"
 LOCK = HERE / "requirements-lock.txt"
 SPECS = plan.function_specs(load_config(MAIN_CONFIG))
@@ -40,7 +41,7 @@ image = (
 )
 volume = modal.Volume.from_name("model-cache", create_if_missing=True)
 app = modal.App("vibecheck", image=image)
-COMMON = {"volumes": {"/cache": volume}, "secrets": [modal.Secret.from_name("huggingface")]}
+COMMON = {"volumes": {"/cache": volume}, "secrets": [modal.Secret.from_name(HF_SECRET)]}
 GPU_EXTRA = {"memory": 32768}  # host RAM while the 27B checkpoint streams onto the GPU
 
 

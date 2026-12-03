@@ -16,7 +16,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=9.2"]
-modal = ["modal"]  # Step 2 (T12); version pinned when the Modal app is written
+modal = ["modal==1.7.0"]  # Step 2 (T12); local client only, not in the Modal image
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
