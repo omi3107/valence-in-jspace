@@ -37,9 +37,13 @@ REAL_STAGES = {"download": "manifest.json", "fit_lens": "report.json", "pilot": 
 
 def dev_config_frozen(tmp_path):
     """The shipped dev config (dev-sized counts), frozen, with short generations for CPU speed."""
+    import re
     from pathlib import Path
 
     text = (Path(__file__).parent.parent / "configs" / "config.dev.toml").read_text(encoding="utf-8")
+    # drop the real pilot-set keys (frozen dev-002 values are for Qwen3-1.7B, not the 4-layer tiny model)
+    text = re.sub(r"(?m)^(layers|hook|start|end|ablate_layers|read_layer) = .*\n", "", text)
+    text = re.sub(r"(?m)^frozen = (true|false)", "frozen = false", text)
     for old, new in (("frozen = false", "frozen = true"), ("story_max_new_tokens = 200", "story_max_new_tokens = 8"),
                      ("reply_max_new_tokens = 64", "reply_max_new_tokens = 8"),
                      # h1 (T05): pilot-set keys for the 4-layer tiny model -> band layers [1, 2, 3]
