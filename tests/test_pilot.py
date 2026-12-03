@@ -305,3 +305,20 @@ def test_p6_swaps_at_the_first_edit_layer_only(backend, tmp_path, toy_sets, monk
     assert p6["edit_layers"] == [0] and p6["lens_layer_of"] == {"0": 0}
     assert p6["band_edit_layers"] == [0, 1]  # still recorded: H2/H3 erase at all of them
     assert {tuple(s) for s in seen if s is not None} == {(0,)}
+
+
+def test_two_swaps_in_a_row_cancel_at_alpha_1_and_blow_up_france_at_alpha_2():
+    """Why P6 can't pass with 2 edit layers: swap(swap(h)) = h at α=1; at α=2 the France amount
+    goes a -> 5a - 4b (dev numbers: a=45, b=-30 -> 345, so the model says France MORE)."""
+    from vibecheck import pilot
+
+    torch.manual_seed(0)
+    q, _ = torch.linalg.qr(torch.randn(8, 3))
+    u_a, u_b, other = q.T
+    h = (45 * u_a - 30 * u_b + 7 * other)[None]
+
+    twice_1 = pilot.swap(pilot.swap(h, u_a, u_b, 1.0), u_a, u_b, 1.0)
+    twice_2 = pilot.swap(pilot.swap(h, u_a, u_b, 2.0), u_a, u_b, 2.0)
+
+    assert torch.allclose(twice_1, h, atol=1e-4)
+    assert float(twice_2[0] @ u_a) == pytest.approx(5 * 45 - 4 * -30, rel=1e-4)  # u_a, u_b orthonormal here
