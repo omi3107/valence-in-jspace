@@ -17,5 +17,5 @@ The Modal app: pinned image (allowed packages only), `model-cache` volume (HF ca
 ## Done when
 - [ ] `pilot/report.json` exists on the volume and is copied into the project results folder.
 - [ ] Researcher reviews the proposals (band, ablate layers, read layer, hook) and the ⚠️ numbers, then sets `frozen = true` in `config.main.toml`.
-- [ ] Modal usage after the pilot recorded (budget check against ~10 h).
+- [ ] Modal usage after the pilot recorded (cost check against the $27 cap / $30 credit; see overview §6 cost guard).
 - [ ] If any pilot check fails: stop and report; no further Modal stages.

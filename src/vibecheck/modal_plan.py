@@ -5,7 +5,8 @@
 - `one_stage(text)`: the local entrypoint runs exactly one stage per call.
 - `remote_run(stage, config_bytes)` -> {zip, error}: the body of every Modal function. Calls the same
   `runner.run_stage` as Colab and the CLI, then returns the run folder as a hash-manifest zip.
-- `finish_call(...)`: local side. Saves the zip, unpacks it with the hash check, logs the time.
+- `finish_call(...)`: local side. Saves the zip, unpacks it with the hash check.
+- `budget_check` / `log_call`: refuse a call that could pass `BUDGET_USD`; log every call's cost.
 - `image_pins(lock_text)`: pip pins for the image, from `requirements-lock.txt`.
 """
 
@@ -20,6 +21,25 @@ GPU_DEFAULT = "A100-80GB"
 TIMEOUT_DEFAULT = 3600       # spec 01: 1 h per function
 H3_TIMEOUT_DEFAULT = 7200    # spec 01: h3 2 h
 DOWNLOAD_TIMEOUT = 3600      # spec 01: download (CPU) 1 h
+
+# ---- money (researcher, 2026-12-09: the run must stay inside the $30 credit) -------------
+# Prices from modal.com/pricing, read 2026-12-09 (base rates; no region pinning, preemptible).
+GPU_USD_PER_S = {"A100-80GB": 0.000747}
+CPU_USD_PER_CORE_S = 0.0000131
+MEM_USD_PER_GIB_S = 0.00000222
+# Our own cap, below the $30 credit: margin for image builds, storage, and Modal's stop delay.
+BUDGET_USD = 27.0
+# (request, limit) per function kind. Modal bills max(request, use); the limit caps use, so
+# pricing at the limit is the worst case.
+RESOURCES = {
+    "cpu": {"cpu": (4.0, 4), "memory": (8192, 8192)},
+    "gpu": {"cpu": (4.0, 4), "memory": (32768, 65536)},
+}
+
+
+class BudgetError(RuntimeError):
+    """A Modal call could take the run past the budget cap (or has no known price)."""
+
 
 # Lock-file packages the image leaves out: local test tools and Windows-only.
 _NOT_IN_IMAGE = {"pytest", "iniconfig", "pluggy", "colorama"}
@@ -82,9 +102,8 @@ def remote_run(stage: str, config_bytes: bytes, root: str | Path | None = None) 
         return {"zip": zpath.read_bytes(), "error": error}
 
 
-def finish_call(stage: str, blob: bytes, *, seconds: float, gpu: str | None,
-                dist: str | Path, results: str | Path) -> dict:
-    """Local side: keep the zip, unpack it with the hash check, append the call to the usage log."""
+def finish_call(stage: str, blob: bytes, *, dist: str | Path, results: str | Path) -> dict:
+    """Local side: keep the zip and unpack it with the hash check (usage is logged by `log_call`)."""
     from vibecheck import sync
 
     dist, results = Path(dist), Path(results)
@@ -94,8 +113,6 @@ def finish_call(stage: str, blob: bytes, *, seconds: float, gpu: str | None,
     got = sync.unpack(tmp, results)  # raises before copying anything if a hash doesn't match
     zpath = dist / f"{got['run_id']}-{stage}.zip"
     tmp.replace(zpath)
-    with open(results / "modal_usage.jsonl", "a", encoding="utf-8", newline="\n") as f:
-        f.write(json.dumps({"run_id": got["run_id"], "stage": stage, "gpu": gpu, "seconds": round(seconds, 1)}) + "\n")
     return got
 
 
@@ -118,3 +135,60 @@ def image_pins(lock_text: str) -> list[str]:
             continue
         pins.append(f"{name}=={version.split('+', 1)[0]}")
     return pins
+
+
+# ---- budget guard ------------------------------------------------------------------------
+def usd_per_hour(gpu: str | None, memory_gib: float, cores: float) -> float:
+    if gpu is not None and gpu not in GPU_USD_PER_S:
+        raise BudgetError(f"no price for GPU {gpu!r}; add it to GPU_USD_PER_S from modal.com/pricing first")
+    gpu_s = GPU_USD_PER_S[gpu] if gpu else 0.0
+    return 3600 * (gpu_s + memory_gib * MEM_USD_PER_GIB_S + cores * CPU_USD_PER_CORE_S)
+
+
+def _kind(stage: str) -> str:
+    return "cpu" if stage == "download" else "gpu"
+
+
+def stage_rate(stage: str, gpu: str | None = GPU_DEFAULT) -> float:
+    r = RESOURCES[_kind(stage)]
+    return usd_per_hour(None if stage == "download" else gpu, memory_gib=r["memory"][1] / 1024, cores=r["cpu"][1])
+
+
+def worst_case_usd(stage: str, specs: dict) -> float:
+    spec = specs[stage]
+    return spec["timeout"] / 3600 * stage_rate(stage, spec["gpu"])
+
+
+def usd_spent(log: str | Path) -> float:
+    """Sum of logged call costs. Rows without a cost are priced at the worst rate of their kind."""
+    log = Path(log)
+    if not log.exists():
+        return 0.0
+    total = 0.0
+    for line in log.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            r = json.loads(line)
+            total += r["usd"] if "usd" in r else r["seconds"] / 3600 * stage_rate(
+                "download" if not r.get("gpu") else "pilot", r.get("gpu") or GPU_DEFAULT)
+    return total
+
+
+def budget_check(stage: str, specs: dict, log: str | Path, cap: float = BUDGET_USD) -> dict:
+    """Refuse a call unless (already spent) + (this call running to its timeout) stays within the cap."""
+    spent, worst = usd_spent(log), worst_case_usd(stage, specs)
+    if spent + worst > cap:
+        raise BudgetError(f"{stage}: spent ${spent:.2f} + worst case ${worst:.2f} (timeout "
+                          f"{specs[stage]['timeout']} s) > cap ${cap:.2f}. Not started")
+    return {"spent": spent, "worst_case": worst, "cap": cap, "left_after_worst": cap - spent - worst}
+
+
+def log_call(results: str | Path, *, run_id: str, stage: str, spec: dict, seconds: float,
+             error: str | None = None) -> dict:
+    """Append one call (also a failed or timed-out one) to results/modal_usage.jsonl with its cost."""
+    results = Path(results)
+    results.mkdir(parents=True, exist_ok=True)
+    row = {"run_id": run_id, "stage": stage, "gpu": spec["gpu"], "seconds": round(seconds, 1),
+           "usd": round(seconds / 3600 * stage_rate(stage, spec["gpu"]), 4), "error": error}
+    with open(results / "modal_usage.jsonl", "a", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(row) + "\n")
+    return row

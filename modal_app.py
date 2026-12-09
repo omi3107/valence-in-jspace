@@ -7,7 +7,8 @@ One stage per call, from 08-code/:
 
 Each call runs the stage on Modal (download on CPU, the rest on the GPU from `[modal]` in the
 config), then copies the run folder back into `results/<run_id>/` with every sha256 checked and
-appends the call's wall time to `results/modal_usage.jsonl`. `analysis` runs locally, never here.
+appends the call's cost to `results/modal_usage.jsonl`. Before a call it refuses
+to start if (spent so far) + (this call running to its timeout) > `plan.BUDGET_USD` ($27). `analysis` runs locally, never here.
 All logic lives in `vibecheck.modal_plan` (tested on CPU without `modal`); these wrappers stay thin.
 The HF token comes only from the Modal secret `huggingface-secret` (HF_TOKEN env var).
 """
@@ -42,7 +43,8 @@ image = (
 volume = modal.Volume.from_name("model-cache", create_if_missing=True)
 app = modal.App("vibecheck", image=image)
 COMMON = {"volumes": {"/cache": volume}, "secrets": [modal.Secret.from_name(HF_SECRET)]}
-GPU_EXTRA = {"memory": 32768}  # host RAM while the 27B checkpoint streams onto the GPU
+GPU_EXTRA = plan.RESOURCES["gpu"]  # (request, limit): hard caps, so the price per hour is bounded
+CPU_EXTRA = plan.RESOURCES["cpu"]
 
 
 def _run(stage: str, config_bytes: bytes) -> dict:
@@ -52,7 +54,7 @@ def _run(stage: str, config_bytes: bytes) -> dict:
         volume.commit()  # results (and HF cache) persist even when the stage fails
 
 
-@app.function(**COMMON, cpu=4, memory=8192, **SPECS["download"])
+@app.function(**COMMON, **CPU_EXTRA, **SPECS["download"])
 def download(config_bytes: bytes) -> dict:
     return _run("download", config_bytes)
 
@@ -91,13 +93,22 @@ def main(stage: str, config: str = "configs/config.main.toml") -> None:
     cfg_path = Path(config)
     if plan.function_specs(load_config(cfg_path)) != SPECS:
         raise SystemExit(f"{cfg_path}: [modal] differs from {MAIN_CONFIG.name}, which set the declared timeouts")
-    t0 = time.time()
-    out = FUNCTIONS[stage].remote(cfg_path.read_bytes())
-    seconds = time.time() - t0
-    got = plan.finish_call(stage, out["zip"], seconds=seconds, gpu=SPECS[stage]["gpu"],
-                           dist=HERE / "dist", results=HERE / "results")
-    gpu_h = plan.gpu_hours_used(HERE / "results" / "modal_usage.jsonl")
-    print(f"{stage}: {seconds:.0f} s wall; {got['n_files']} files, sha256 ok, in {got['dest']}")
-    print(f"GPU hours logged so far: {gpu_h:.2f} of ~10")
+    results = HERE / "results"
+    log = results / "modal_usage.jsonl"
+    b = plan.budget_check(stage, SPECS, log)  # raises BudgetError before anything starts
+    print(f"budget: spent ${b['spent']:.2f}, this call at most ${b['worst_case']:.2f}, "
+          f"cap ${b['cap']:.2f} -> at least ${b['left_after_worst']:.2f} left")
+    run_id = load_config(cfg_path)["run"]["run_id"]
+    t0, error = time.time(), "local: call did not return"
+    try:
+        out = FUNCTIONS[stage].remote(cfg_path.read_bytes())
+        error = out["error"]
+    finally:  # log the cost of every call, also a timeout or crash
+        seconds = time.time() - t0
+        row = plan.log_call(results, run_id=run_id, stage=stage, spec=SPECS[stage], seconds=seconds, error=error)
+        print(f"{stage}: {seconds:.0f} s wall, cost at most ${row['usd']:.2f}; "
+              f"total spent ${plan.usd_spent(log):.2f} of cap ${plan.BUDGET_USD:.2f}")
+    got = plan.finish_call(stage, out["zip"], dist=HERE / "dist", results=results)
+    print(f"{got['n_files']} files, sha256 ok, in {got['dest']}")
     if out["error"]:
         raise SystemExit(f"{stage} FAILED on Modal: {out['error']} (files written so far were copied back)")

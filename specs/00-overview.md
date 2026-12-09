@@ -114,20 +114,31 @@ Main keys (full list and meaning in each spec). ⚠️ = proposed value, needs t
 | `analysis.n_bootstrap` | 10,000 | 06 |
 
 ## 6. Run order and GPU budget
-Budget: ~$30 Modal credit ≈ 10 A100-80GB hours (third-party prices; check modal.com/pricing). Every Modal function has a `timeout`. The model download runs in a **CPU-only** function so it doesn't burn GPU time.
+Budget: **$30 Modal credit, never more** (researcher, 2026-12-09: no out-of-pocket charges). Every Modal function has a `timeout`. The model download runs in a **CPU-only** function so it doesn't burn GPU time.
 
-| # | Stage | Where | Est. GPU time | Stop rule |
+**Cost guard (2026-12-09, prices from modal.com/pricing read that day):**
+| Layer | What it does |
+|---|---|
+| 1. Modal usage limit (researcher sets it) | Usage & Billing → workspace **usage limit = $30**. It caps usage *before* credits, so with $30 credit nothing is billed out of pocket. Modal's hard outer cap |
+| 2. Hard per-function limits | GPU functions: 4 cores, 64 GiB RAM (limits); download: 4 cores, 8 GiB. Modal bills max(request, use), so these cap the hourly price |
+| 3. Price per hour at those limits | A100-80GB $2.69 + RAM $0.51 + CPU $0.19 = **$3.39/h** (download $0.25/h) |
+| 4. Entrypoint budget check | Before each call: spent so far + this call running to its **full timeout** must be ≤ **$27** (our cap; $3 margin for image builds, storage, Modal's stop delay). Else it refuses to start |
+| 5. Every call logged | Wall time × the rate above → `results/modal_usage.jsonl`, also for timeouts and crashes (wall time includes queue and cold start, so it over-counts) |
+
+So $27 buys at most **~8.0 A100 hours** (not 10). If every stage ran to its timeout once: $20.6 (pilot, data, h1, h2 $3.39 each; h3 $6.78; download $0.25).
+
+| # | Stage | Where | Est. GPU time (cost at $3.39/h) | Stop rule |
 |---|---|---|---|---|
 | −1 | **Dev run**: `fit_lens`, then all stages on Qwen3-1.7B + dev config (Step 1) | Colab free GPU from the IDE | 0 Modal hours | Any crash or failed check → fix the code first. Modal waits until the dev run passes |
-| 0 | `download` (model + lens → volume) | Modal CPU | 0 | — |
-| 1 | `pilot` | Modal A100 | ~1 h | Any pilot check fails → **stop**, report, ask the researcher |
+| 0 | `download` (model + lens → volume) | Modal CPU | 0 (done 2026-12-09: 243 s, ≈ $0.02) | — |
+| 1 | `pilot` | Modal A100 | ~1 h ($3.39) | Any pilot check fails → **stop**, report, ask the researcher |
 | — | Researcher approves band + thresholds, sets `frozen = true` | you | — | — |
-| 2 | `data` | Modal A100 | ~0.5 h | Manifest counts must match config |
-| 3 | `h1` | Modal A100 | ~0.3 h | H1 fails → still run H2/H3, flag it (a weak v makes H3 hard to read) |
-| 4 | `h2` | Modal A100 | ~0.5 h | "Not on the whiteboard" is a valid result (D2); continue |
-| 5 | `h3` | Modal A100 | ~3 h (1.5 base + 1.5 for doses; conservative) | Base variant fails fluency → stop, report. Failing extra dose → dropped |
+| 2 | `data` | Modal A100 | ~0.5 h ($1.70) | Manifest counts must match config |
+| 3 | `h1` | Modal A100 | ~0.3 h ($1.02) | H1 fails → still run H2/H3, flag it (a weak v makes H3 hard to read) |
+| 4 | `h2` | Modal A100 | ~0.5 h ($1.70) | "Not on the whiteboard" is a valid result (D2); continue |
+| 5 | `h3` | Modal A100 | ~3 h ($10.17; 1.5 base + 1.5 for doses; conservative). Timeout is 2 h, so 3 h = two calls (h3 resumes from its saved rows) | Base variant fails fluency → stop, report. Failing extra dose → dropped |
 | 6 | `analysis` | local CPU | 0 | — |
-| | **Total planned** | | **~5.5 h** (leaves ~4.5 h for debugging and reruns) | |
+| | **Total planned** | | **~5.3 h ≈ $18** (leaves ~$9 ≈ 2.7 h under the $27 cap for reruns) | If the guard refuses a call: stop, report, researcher decides (e.g. drop extra doses, fewer chats). Never raise the cap |
 
 Order H1 → H2 → H3 so that if money or time runs out, the earlier results still exist (side chat 02).
 

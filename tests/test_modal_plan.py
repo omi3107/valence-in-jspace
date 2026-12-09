@@ -157,18 +157,14 @@ def test_image_pins_follow_the_lock_file_with_the_gpu_torch_build():
 
 
 # ---- copy-back on the local side -------------------------------------------------------
-def test_finish_call_saves_the_zip_unpacks_it_and_logs_usage(tmp_path, offline_download):
+def test_finish_call_saves_the_zip_and_unpacks_it_hash_checked(tmp_path, offline_download):
     blob = plan.remote_run("download", DEV.encode("utf-8"), root=tmp_path / "volume")["zip"]
 
-    out = plan.finish_call("download", blob, seconds=12.5, gpu=None, dist=tmp_path / "dist",
-                           results=tmp_path / "results")
+    out = plan.finish_call("download", blob, dist=tmp_path / "dist", results=tmp_path / "results")
 
     assert (tmp_path / "dist" / "dev-modal-download.zip").read_bytes() == blob
     assert out["run_id"] == "dev-modal" and out["n_files"] >= 1
     assert sync.verify(tmp_path / "results" / "dev-modal") == []
-    rows = [json.loads(l) for l in (tmp_path / "results" / "modal_usage.jsonl").read_text().splitlines()]
-    assert rows[-1]["stage"] == "download" and rows[-1]["seconds"] == 12.5 and rows[-1]["gpu"] is None
-    assert rows[-1]["run_id"] == "dev-modal"
 
 
 def test_gpu_hours_used_sums_gpu_calls_only(tmp_path):
@@ -180,3 +176,80 @@ def test_gpu_hours_used_sums_gpu_calls_only(tmp_path):
     ]) + "\n", encoding="utf-8")
     assert plan.gpu_hours_used(log) == pytest.approx(1.0)
     assert plan.gpu_hours_used(tmp_path / "missing.jsonl") == 0.0
+
+
+# ---- budget guard (researcher, 2026-12-09: never go past the $30 credit) -------------------
+def test_hourly_price_of_a_gpu_function_counts_gpu_memory_and_cpu():
+    # A100-80GB $0.000747/s + 32 GiB x $0.00000222/s + 4 cores x $0.0000131/s (pricing page, 2026-12-09)
+    assert plan.usd_per_hour("A100-80GB", memory_gib=32, cores=4) == pytest.approx(
+        3600 * (0.000747 + 32 * 0.00000222 + 4 * 0.0000131))
+    assert plan.usd_per_hour(None, memory_gib=8, cores=4) == pytest.approx(3600 * (8 * 0.00000222 + 4 * 0.0000131))
+
+
+def test_stage_rate_prices_each_function_at_its_hard_limits():
+    """Modal bills max(request, use); the app caps cpu and memory, so the limit is the worst rate."""
+    gpu, cpu = plan.RESOURCES["gpu"], plan.RESOURCES["cpu"]
+    assert gpu["cpu"][1] == 4 and gpu["memory"][1] == 65536 and cpu["cpu"][1] == 4 and cpu["memory"][1] == 8192
+    assert plan.stage_rate("pilot") == pytest.approx(plan.usd_per_hour("A100-80GB", memory_gib=64, cores=4))
+    assert plan.stage_rate("download") == pytest.approx(plan.usd_per_hour(None, memory_gib=8, cores=4))
+    assert all(plan.stage_rate(s) == plan.stage_rate("pilot") for s in ("data", "h1", "h2", "h3"))
+
+
+def test_unknown_gpu_has_no_price_so_the_guard_refuses_it():
+    with pytest.raises(plan.BudgetError, match="no price"):
+        plan.usd_per_hour("H200", memory_gib=32, cores=4)
+
+
+def test_worst_case_cost_is_the_full_timeout_at_the_hourly_price():
+    specs = plan.function_specs(load_config(MAIN))
+    assert plan.worst_case_usd("h3", specs) == pytest.approx(2 * plan.stage_rate("pilot"))
+    assert plan.worst_case_usd("pilot", specs) == pytest.approx(plan.stage_rate("pilot"))
+    # the whole main run, every stage hitting its timeout once, stays under the cap
+    total = sum(plan.worst_case_usd(s, specs) for s in plan.MODAL_STAGES)
+    assert total < plan.BUDGET_USD
+
+
+def _log(tmp_path, rows):
+    log = tmp_path / "modal_usage.jsonl"
+    log.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    return log
+
+
+def test_spent_sums_the_logged_cost_of_every_call(tmp_path):
+    log = _log(tmp_path, [{"stage": "download", "gpu": None, "seconds": 243, "usd": 0.06},
+                          {"stage": "pilot", "gpu": "A100-80GB", "seconds": 3600, "usd": 3.13}])
+    assert plan.usd_spent(log) == pytest.approx(3.19)
+    assert plan.usd_spent(tmp_path / "none.jsonl") == 0.0
+
+
+def test_spent_prices_old_rows_without_a_cost_at_the_worst_rate(tmp_path):
+    log = _log(tmp_path, [{"stage": "pilot", "gpu": "A100-80GB", "seconds": 1800}])
+    assert plan.usd_spent(log) == pytest.approx(0.5 * plan.stage_rate("pilot"))
+
+
+def test_budget_check_refuses_a_call_whose_worst_case_would_pass_the_cap(tmp_path):
+    specs = plan.function_specs(load_config(MAIN))
+    h3_worst = plan.worst_case_usd("h3", specs)
+    log = _log(tmp_path, [{"stage": "x", "gpu": "A100-80GB", "seconds": 0, "usd": plan.BUDGET_USD - h3_worst + 0.01}])
+    with pytest.raises(plan.BudgetError, match="h3"):
+        plan.budget_check("h3", specs, log)
+    plan.budget_check("download", specs, log)  # CPU call still fits
+
+
+def test_budget_check_passes_and_reports_the_numbers_when_it_fits(tmp_path):
+    specs = plan.function_specs(load_config(MAIN))
+    got = plan.budget_check("pilot", specs, _log(tmp_path, []))
+    assert got["spent"] == 0.0 and got["worst_case"] == pytest.approx(plan.worst_case_usd("pilot", specs))
+    assert got["cap"] == plan.BUDGET_USD and got["left_after_worst"] == pytest.approx(plan.BUDGET_USD - got["worst_case"])
+
+
+def test_the_cap_keeps_a_margin_below_the_30_dollar_credit():
+    assert plan.BUDGET_USD <= 27.0
+
+
+def test_log_call_records_cost_even_for_a_call_that_failed(tmp_path):
+    specs = plan.function_specs(load_config(MAIN))
+    plan.log_call(tmp_path, run_id="main-001", stage="pilot", spec=specs["pilot"], seconds=1800, error="FunctionTimeoutError")
+    row = json.loads((tmp_path / "modal_usage.jsonl").read_text(encoding="utf-8"))
+    assert row["error"] == "FunctionTimeoutError" and row["gpu"] == "A100-80GB"
+    assert row["usd"] == pytest.approx(0.5 * plan.stage_rate("pilot"), abs=0.01)

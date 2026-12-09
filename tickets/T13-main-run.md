@@ -22,6 +22,6 @@ The real experiment, one stage at a time in order: `data` → `h1` → `h2` → 
 
 ## Done when
 - [ ] `analysis/results.md` and `results.json` exist for the main run (no DEV banner), with the §11 row, §13 level and dose-response flag.
-- [ ] Total Modal usage recorded (within ~10 A100 hours).
+- [ ] Total Modal usage recorded (within the $27 cap; entrypoint budget check refuses any call that could pass it; overview §6).
 - [ ] Results noted as **function, not feeling** (fixed caveat block present).
 - [ ] Ticket comments record anything that went differently from the specs.
