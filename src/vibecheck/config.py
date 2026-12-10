@@ -46,7 +46,8 @@ ALLOWED: dict[str, set[str]] = {
     "lens": {"kind", "repo_id", "filename", "revision", "layers", "hook", "fit_repo_commit",
              "fit_n_prompts", "fit_max_seq_len", "fit_dim_batch", "fit_run_id"},  # fit_*: dev stage fit_lens (T11)
     "band": {"start", "end", "ablate_layers", "min_recall"},
-    "pilot": {"min_hook_agreement", "min_hook_margin", "min_swap_success"},
+    "pilot": {"min_hook_agreement", "min_hook_margin", "min_swap_success",
+              "accepted_p4_hook"},  # T12: go on past a failed P4 with this hook (still reported as failed)
     "data": {
         "min_stories_per_emotion",
         "story_max_new_tokens",
@@ -156,6 +157,11 @@ def load_config(path: str | Path) -> Config:
     if raw["model"]["enable_thinking"] is not False:
         raise ConfigError("model.enable_thinking must be false (D10 is frozen)")
     _check_mode(raw)
+    from vibecheck.hooks import HOOKS  # here: hooks imports this module
+
+    hook = raw.get("pilot", {}).get("accepted_p4_hook")
+    if hook is not None and hook not in HOOKS:
+        raise ConfigError(f"pilot.accepted_p4_hook must be one of {list(HOOKS)}, got {hook!r}")
     return Config(raw, path, hashlib.sha256(data).hexdigest(), text)
 
 

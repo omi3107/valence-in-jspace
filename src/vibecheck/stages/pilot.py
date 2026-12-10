@@ -6,6 +6,8 @@ It never writes the config: the researcher approves the proposals and freezes th
 
 A failed check: in `main` the stage writes the report so far and stops (`PilotFailed`);
 in `dev` it becomes a warning and the stage goes on. Checks that need a failed one are skipped.
+One exception (researcher, 2026-12-10): with `pilot.accepted_p4_hook` set, a P4 fail on margin and/or
+logit lens (never top-5) stays a fail in the report, and the stage goes on with that hook.
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ GEN_TOKENS = 32      # P1/P6 answer length: enough for a one-line answer
 TOPK = 25            # P5: recall@25 (the definition, not a tunable threshold)
 ALPHAS = (1.0, 2.0)  # P6
 SWAP_WORDS = (" France", " China")  # P6 lens tokens, exact strings: the mid-sentence (space-prefixed) form
+P4_ACCEPTABLE = {"margin", "beats_logit_lens"}  # what main-001 failed on; a top-5 fail always stops main
 BAND_INSTRUCTION = "Complete this sentence: "  # P4/P5: the sentence is then started as the Assistant's reply
 
 
@@ -36,6 +39,7 @@ class _Checks:
         self.checks: dict[str, dict] = {}
         self.warnings: list[str] = []
         self.proposals: dict = {}
+        self.accepted_p4_hook: str | None = config["pilot"].get("accepted_p4_hook")
         self.thresholds = {"band.min_recall": config["band"]["min_recall"],
                            "pilot.min_hook_agreement": config["pilot"]["min_hook_agreement"],
                            "pilot.min_hook_margin": config["pilot"]["min_hook_margin"],
@@ -45,7 +49,9 @@ class _Checks:
         self.checks[cid] = {"name": name, "passed": passed, **fields}
         if passed is False:
             why = fields.get("reason", "pass rule not met")
-            if self.mode == "main":
+            if fields.get("accepted"):
+                why += " (accepted by the researcher, still a fail)"
+            elif self.mode == "main":
                 self.save()
                 raise pilot.PilotFailed(f"pilot check {cid} ({name}) failed: {why}")
             self.warnings.append(f"{cid} ({name}) failed: {why}")
@@ -178,10 +184,14 @@ def _p4_hook(backend, lens, rows, c: _Checks) -> str | None:
     best = result["agreement"][result["hook"]]
     if verdict["top1_below_bar"]:
         c.warnings.append(f"P4: top-1 agreement {best:.2f} < {bar} (warning only; rule of 2026-12-03)")
-    c.proposals["lens.hook"] = result["hook"]
+    hook = result["hook"]
+    if c.accepted_p4_hook and not verdict["passed"] and set(verdict["failed"]) <= P4_ACCEPTABLE:
+        hook = c.accepted_p4_hook
+        fields |= {"accepted": True, "hook_used": hook}
+    c.proposals["lens.hook"] = hook
     c.record("P4", "hook_convention", verdict["passed"], **fields,
              **({} if verdict["passed"] else {"reason": "failed: " + ", ".join(verdict["failed"])}))
-    return result["hook"]
+    return hook
 
 
 # ---- P5 ----------------------------------------------------------------------

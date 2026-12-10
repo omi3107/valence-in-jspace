@@ -393,3 +393,81 @@ def test_two_swaps_in_a_row_cancel_at_alpha_1_and_blow_up_france_at_alpha_2():
 
     assert torch.allclose(twice_1, h, atol=1e-4)
     assert float(twice_2[0] @ u_a) == pytest.approx(5 * 45 - 4 * -30, rel=1e-4)  # u_a, u_b orthonormal here
+
+
+# ---- accepted P4 fail (researcher decision 2026-12-10, after main-001) ------
+def _force_p4(monkeypatch, top5=1.0):
+    """main-001 numbers: block_output 0.80, block_input 0.75 -> margin fails (top5 settable)."""
+    from vibecheck.stages import pilot as stage
+
+    monkeypatch.setattr(stage.pilot, "hook_check", lambda *a: {
+        "agreement": {"block_output": 0.80, "block_input": 0.75},
+        "top5": {"block_output": top5, "block_input": top5}, "hook": "block_output"})
+
+
+def _accept(tmp_path, hook="block_output", min_recall=0.0):
+    from vibecheck.config import load_config
+    from vibecheck.store import Store
+
+    _setup(tmp_path / "base", "main", min_recall)
+    path = tmp_path / "accepted.toml"
+    path.write_bytes((tmp_path / "base" / "config.toml").read_bytes() + f'accepted_p4_hook = "{hook}"\n'.encode())
+    cfg = load_config(path)
+    store = Store(tmp_path / "results", cfg)
+    store.save_json("download", "manifest", {})
+    return cfg, store
+
+
+def test_main_pilot_goes_on_past_an_accepted_p4_fail_and_still_reports_it_as_failed(
+        backend, tmp_path, toy_sets, monkeypatch):
+    from vibecheck.stages import pilot as stage
+
+    _force_p4(monkeypatch)
+    monkeypatch.setattr(stage.pilot, "swap_verdict", lambda *a: (1.0, True))
+    report = _run(backend, *_accept(tmp_path))
+
+    p4 = report["checks"]["P4"]
+    assert p4["passed"] is False and p4["accepted"] is True and p4["hook_used"] == "block_output"
+    assert p4["thresholds"] == {"min_hook_margin": 0.10, "min_top5": 0.8, "top1_warning_bar": 0.8}
+    assert report["checks"]["P5"]["passed"] is True and report["checks"]["P6"]["passed"] is True
+    assert report["passed"] is False  # an accepted fail is still a fail
+    assert any(w.startswith("P4 (hook_convention) failed") and "accepted" in w for w in report["warnings"])
+
+
+def test_the_accepted_hook_is_the_one_p5_uses_and_the_pilot_proposes(backend, tmp_path, toy_sets, monkeypatch):
+    from vibecheck.stages import pilot as stage
+
+    _force_p4(monkeypatch)
+    monkeypatch.setattr(stage.pilot, "swap_verdict", lambda *a: (1.0, True))
+    report = _run(backend, *_accept(tmp_path, hook="block_input"))
+    assert report["checks"]["P5"]["hook"] == report["proposals"]["lens.hook"] == "block_input"
+
+
+def test_main_pilot_without_the_key_still_stops_at_p4(backend, tmp_path, toy_sets, monkeypatch):
+    _force_p4(monkeypatch)
+    with pytest.raises(pilot.PilotFailed, match="P4"):
+        _run(backend, *_setup(tmp_path, "main", min_recall=0.0))
+
+
+def test_a_p4_fail_on_top5_is_never_accepted(backend, tmp_path, toy_sets, monkeypatch):
+    _force_p4(monkeypatch, top5=0.5)
+    with pytest.raises(pilot.PilotFailed, match="P4.*top5"):
+        _run(backend, *_accept(tmp_path))
+
+
+def test_p5_and_p6_fails_still_stop_the_main_pilot_when_p4_is_accepted(backend, tmp_path, toy_sets, monkeypatch):
+    from vibecheck.stages import pilot as stage
+
+    _force_p4(monkeypatch)
+    with pytest.raises(pilot.PilotFailed, match="P5"):
+        _run(backend, *_accept(tmp_path / "p5", min_recall=1.1))
+    monkeypatch.setattr(stage.pilot, "swap_verdict", lambda *a: (1.0, False))
+    with pytest.raises(pilot.PilotFailed, match="P6"):
+        _run(backend, *_accept(tmp_path / "p6"))
+
+
+def test_config_refuses_an_unknown_accepted_hook(tmp_path):
+    from vibecheck.config import ConfigError
+
+    with pytest.raises(ConfigError, match="accepted_p4_hook must be"):
+        _accept(tmp_path, hook="middle")

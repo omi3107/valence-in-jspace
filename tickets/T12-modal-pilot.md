@@ -2,7 +2,7 @@
 
 **Spec:** [01-foundation](../specs/01-foundation.md) (Modal app), [04-jlens-h2](../specs/04-jlens-h2.md) (Pilot), overview §6
 **Blocked by:** T11 (dev run passed)
-**Status:** needs-info (main pilot failed P4 on 2026-12-10; researcher decides how to go on)
+**Status:** claimed (main-001 failed P4, accepted as a disclosed fail; main-002 ready, researcher OKs each Modal call)
 **Type:** task · **Size:** M · **Runs on:** Modal (CPU for download, A100 80 GB for pilot)
 
 ## What to build
@@ -23,3 +23,4 @@ The Modal app: pinned image (allowed packages only), `model-cache` volume (HF ca
 ## Comments
 - 2026-12-10: app works on Modal; `download` ok. Pilot: P1, P3 pass; **P4 failed** (block_output 0.80, block_input 0.75, logit lens 0.85, top-5 1.0, n = 40); P5/P6 not run. Stopped. Report in `results/main-001/pilot/`. Spent ≤ $0.13. See tracker §2 and §5.
 - 2026-12-10: researcher: P4 stays **failed**; re-test later with the P4 follow-up (200 new prompts, same thresholds). See tracker §3; budget question in §5.
+- 2026-12-10: pilot can go on past the accepted P4 fail (`pilot.accepted_p4_hook`). Next: `download` (CPU, cached) + `pilot` as main-002, after researcher OK.

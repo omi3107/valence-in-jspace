@@ -5,7 +5,7 @@
 # Keys marked "set after pilot" are left out until the pilot proposes them.
 
 [run]
-run_id = "main-001"
+run_id = "main-002"          # main-001 = first pilot, failed P4 (2026-12-10)
 mode = "main"
 frozen = false
 seed = 20261127
@@ -37,6 +37,7 @@ min_recall = 0.5             # PROPOSED (P5 rule)
 min_hook_agreement = 0.8     # PROPOSED (P4): top-5 bar; top-1 below it = warning only (rule of 2026-12-03)
 min_hook_margin = 0.10       # PROPOSED (P4): better convention beats the other by >= this (top-1)
 min_swap_success = 0.10      # PROPOSED (P6)
+accepted_p4_hook = "block_output"  # researcher 2026-12-10, AFTER main-001 failed P4: P4 stays a fail, go on with this hook
 
 [data]
 min_stories_per_emotion = 15 # PROPOSED
