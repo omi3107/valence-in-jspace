@@ -102,6 +102,12 @@ def remote_run(stage: str, config_bytes: bytes, root: str | Path | None = None) 
         return {"zip": zpath.read_bytes(), "error": error}
 
 
+def image_ignore(path: Path) -> bool:
+    """Files left out of the image: bytecode only. Modal's default also drops the static .jsonl sets."""
+    path = Path(path)
+    return "__pycache__" in path.parts or path.suffix == ".pyc"
+
+
 def finish_call(stage: str, blob: bytes, *, dist: str | Path, results: str | Path) -> dict:
     """Local side: keep the zip and unpack it with the hash check (usage is logged by `log_call`)."""
     from vibecheck import sync

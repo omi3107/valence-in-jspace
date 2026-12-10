@@ -253,3 +253,22 @@ def test_log_call_records_cost_even_for_a_call_that_failed(tmp_path):
     row = json.loads((tmp_path / "modal_usage.jsonl").read_text(encoding="utf-8"))
     assert row["error"] == "FunctionTimeoutError" and row["gpu"] == "A100-80GB"
     assert row["usd"] == pytest.approx(0.5 * plan.stage_rate("pilot"), abs=0.01)
+
+
+# ---- bug 2026-12-10: the image shipped only .py files, so the pilot had no static data ----
+def test_the_image_ships_the_static_data_files_but_no_bytecode():
+    pkg = ROOT / "src" / "vibecheck"
+    static = sorted((pkg / "datasets" / "static").glob("*.jsonl"))
+
+    assert static and not any(plan.image_ignore(p) for p in static)
+    assert not plan.image_ignore(pkg / "runner.py")
+    assert plan.image_ignore(pkg / "__pycache__" / "runner.cpython-313.pyc")
+
+
+def test_the_modal_app_adds_the_package_with_that_filter():
+    tree = ast.parse((ROOT / "modal_app.py").read_text(encoding="utf-8"))
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
+             and getattr(n.func, "attr", None) == "add_local_python_source"]
+
+    assert len(calls) == 1
+    assert {k.arg: ast.unparse(k.value) for k in calls[0].keywords} == {"ignore": "plan.image_ignore"}

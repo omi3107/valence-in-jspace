@@ -38,7 +38,7 @@ image = (
     .env({"HF_HOME": "/cache/hf", "TOKENIZERS_PARALLELISM": "false"})
     .add_local_file(LOCK, "/root/requirements-lock.txt")
     .add_local_dir(HERE / "configs", "/root/configs")
-    .add_local_python_source("vibecheck")
+    .add_local_python_source("vibecheck", ignore=plan.image_ignore)
 )
 volume = modal.Volume.from_name("model-cache", create_if_missing=True)
 app = modal.App("vibecheck", image=image)
