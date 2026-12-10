@@ -22,3 +22,4 @@ The Modal app: pinned image (allowed packages only), `model-cache` volume (HF ca
 
 ## Comments
 - 2026-12-10: app works on Modal; `download` ok. Pilot: P1, P3 pass; **P4 failed** (block_output 0.80, block_input 0.75, logit lens 0.85, top-5 1.0, n = 40); P5/P6 not run. Stopped. Report in `results/main-001/pilot/`. Spent ≤ $0.13. See tracker §2 and §5.
+- 2026-12-10: researcher: P4 stays **failed**; re-test later with the P4 follow-up (200 new prompts, same thresholds). See tracker §3; budget question in §5.
