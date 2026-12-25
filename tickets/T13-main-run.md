@@ -25,3 +25,11 @@ The real experiment, one stage at a time in order: `data` → `h1` → `h2` → 
 - [ ] Total Modal usage recorded (within the $27 cap; entrypoint budget check refuses any call that could pass it; overview §6).
 - [ ] Results noted as **function, not feeling** (fixed caveat block present).
 - [ ] Ticket comments record anything that went differently from the specs.
+
+## Comments
+- 2026-12-25 (relayed from a side chat with the researcher, 2026-12-25; details in tracker §3 and §5):
+  - Run with band 54–57 as pre-registered. **Do not start yet** (researcher: "Don't start the run yet").
+  - "No effect" on this band is weak evidence (4 layers, erase only 54–55): no conclusion before the middle-layer check.
+  - Middle-layer check (~layer 42) wanted: exploratory, labelled, fixed before running. Not designed or costed.
+  - 0% recall at layers 49–51 must be explained. No method chosen.
+  - Next runs: chats from Wikipedia text, and feeling/reasoning prompts instead of simple facts. Not designed.

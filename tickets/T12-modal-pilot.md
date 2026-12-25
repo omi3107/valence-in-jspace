@@ -25,3 +25,4 @@ The Modal app: pinned image (allowed packages only), `model-cache` volume (HF ca
 - 2026-12-10: researcher: P4 stays **failed**; re-test later with the P4 follow-up (200 new prompts, same thresholds). See tracker §3; budget question in §5.
 - 2026-12-10: pilot can go on past the accepted P4 fail (`pilot.accepted_p4_hook`). Next: `download` (CPU, cached) + `pilot` as main-002, after researcher OK.
 - 2026-12-10: main-002 pilot complete. P1, P3, P5, P6 pass; P4 fail (accepted, disclosed). Proposals: hook block_output, band 54–57, ablate 54–55, read layer 54, lens layers 0–62. Spent ≤ $0.25 of the $27 cap. `gpu` tests 1–2: covered by the real report, test itself still a placeholder.
+- 2026-12-25 (relayed from a side chat with the researcher, 2026-12-25): main run uses the current settings, band 54–57. Run **not** started, config not edited, not frozen. See tracker §3.
