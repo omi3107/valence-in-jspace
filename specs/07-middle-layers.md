@@ -1,6 +1,6 @@
 # 07 — Middle-layer check (layers 20–50)
 
-> **Status:** needs-info (researcher reviews the plan; open point in "Reading both results") · **Type:** exploratory, plan fixed before the main run · **Depends on:** 03, 04, 05, 06 · **Not part of H1–H3:** it can't change their grades
+> **Status:** needs-info (researcher reviews the plan) · **Type:** exploratory, plan fixed before the main run · **Depends on:** 03, 04, 05, 06 · **Not part of H1–H3:** it can't change their grades
 
 ## Goal
 - **Main question:** does erasing valence in the middle layers change what the model says and does? Needs no lens.
@@ -59,7 +59,7 @@ The limits 1, 2 and 15 are judgement, not from a paper. Claims cover only these 
 
 - "At most a small change" is reported in those words and counts as "unclear" in this table (agent's reading of the strict main limit).
 - Always state: 8 layers erased in the middle, 2 late. Results show **function, not feeling**.
-- **Open point:** run C is size-matched to B, not E. So "late changes" can't fully rule out "any edit of that size". "Late: no meaningful change" is not affected. Options: (a) label a late change "not size-checked"; (b) add 3 random runs matched to E to the main run (≈ $2, estimate; changes the pre-registered design, so before the freeze only).
+- **Late control:** run C is size-matched to B, not E. Decided 2026-12-25: the main run adds 3 random erases size-matched to E (≈ $2, estimate; before the freeze). "Late changes" needs E to beat both A and these, same rule as the middle.
 
 ## Cost (estimates)
 | Call | Expected | Limit |
@@ -72,7 +72,7 @@ The researcher approves each call separately. The $27 cap still applies.
 
 ## Order
 1. Lock this plan, the prompts and the code (tested on CPU with a tiny model) in a commit **before the main run**.
-2. Main run. 3. Step 1. 4. Step 2. 5. Conclusions from both.
+2. Pilot again (200 new prompts for P4). 3. Main run, with the E-matched random erases. 4. Step 1. 5. Step 2. 6. Conclusions from both.
 
 ## Out of scope
 Published test sets (later, separate, side by side); changing the main band; steering.

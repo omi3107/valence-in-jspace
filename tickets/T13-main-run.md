@@ -34,3 +34,4 @@ The real experiment, one stage at a time in order: `data` → `h1` → `h2` → 
   - 0% recall at layers 49–51 must be explained. No method chosen.
   - Next runs: chats from Wikipedia text, and feeling/reasoning prompts instead of simple facts. Not designed.
 - 2026-12-25 (relayed from a side chat with the researcher, 2026-12-25): middle check uses our own lens-fit prompts, fixed before running and labelled so; published sets later as a separate extra check, side by side. This main run keeps its pre-registered prompts; published sets only in a future run (own run_id, freeze, new credit). Sets and licences not checked. See tracker §3, §5.
+- 2026-12-25 (researcher): before the main run, (1) full pilot again with 200 new prompts for P4, same thresholds; (2) add 3 random erases size-matched to E to H3 (spec 05/06, code, tests; before the freeze). See tracker §3, §5.
