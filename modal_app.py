@@ -8,7 +8,7 @@ One stage per call, from 08-code/:
 Each call runs the stage on Modal (download on CPU, the rest on the GPU from `[modal]` in the
 config), then copies the run folder back into `results/<run_id>/` with every sha256 checked and
 appends the call's cost to `results/modal_usage.jsonl`. Before a call it refuses
-to start if (spent so far) + (this call running to its timeout) > `plan.BUDGET_USD` ($27). `analysis` runs locally, never here.
+to start if (spent so far) + (this call running to its timeout) > `plan.BUDGET_USD` ($29). `analysis` runs locally, never here.
 All logic lives in `vibecheck.modal_plan` (tested on CPU without `modal`); these wrappers stay thin.
 The HF token comes only from the Modal secret `huggingface-secret` (HF_TOKEN env var).
 """

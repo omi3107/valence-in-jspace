@@ -244,7 +244,7 @@ def test_budget_check_passes_and_reports_the_numbers_when_it_fits(tmp_path):
 
 
 def test_the_cap_keeps_a_margin_below_the_30_dollar_credit():
-    assert plan.BUDGET_USD <= 27.0
+    assert plan.BUDGET_USD == 29.0  # researcher, 2026-12-26 (Modal limit $30)
 
 
 def test_log_call_records_cost_even_for_a_call_that_failed(tmp_path):

@@ -28,7 +28,7 @@ GPU_USD_PER_S = {"A100-80GB": 0.000747}
 CPU_USD_PER_CORE_S = 0.0000131
 MEM_USD_PER_GIB_S = 0.00000222
 # Our own cap, below the $30 credit: margin for image builds, storage, and Modal's stop delay.
-BUDGET_USD = 27.0
+BUDGET_USD = 29.0
 # (request, limit) per function kind. Modal bills max(request, use); the limit caps use, so
 # pricing at the limit is the worst case.
 RESOURCES = {

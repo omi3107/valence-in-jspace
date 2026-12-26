@@ -122,10 +122,10 @@ Budget: **$30 Modal credit, never more** (researcher, 2026-12-09: no out-of-pock
 | 1. Modal usage limit (researcher sets it) | Usage & Billing → workspace **usage limit = $30**. It caps usage *before* credits, so with $30 credit nothing is billed out of pocket. Modal's hard outer cap |
 | 2. Hard per-function limits | GPU functions: 4 cores, 64 GiB RAM (limits); download: 4 cores, 8 GiB. Modal bills max(request, use), so these cap the hourly price |
 | 3. Price per hour at those limits | A100-80GB $2.69 + RAM $0.51 + CPU $0.19 = **$3.39/h** (download $0.25/h) |
-| 4. Entrypoint budget check | Before each call: spent so far + this call running to its **full timeout** must be ≤ **$27** (our cap; $3 margin for image builds, storage, Modal's stop delay). Else it refuses to start |
+| 4. Entrypoint budget check | Before each call: spent so far + this call running to its **full timeout** must be ≤ **$29** (our cap; raised from $27 by the researcher, 2026-12-26; $1 margin for image builds, storage, Modal's stop delay). Else it refuses to start |
 | 5. Every call logged | Wall time × the rate above → `results/modal_usage.jsonl`, also for timeouts and crashes (wall time includes queue and cold start, so it over-counts) |
 
-So $27 buys at most **~8.0 A100 hours** (not 10). If every stage ran to its timeout once: $20.6 (pilot, data, h1, h2 $3.39 each; h3 $6.78; download $0.25).
+So $29 buys at most **~8.5 A100 hours** (not 10). If every stage ran to its timeout once: $20.6 (pilot, data, h1, h2 $3.39 each; h3 $6.78; download $0.25).
 
 | # | Stage | Where | Est. GPU time (cost at $3.39/h) | Stop rule |
 |---|---|---|---|---|
@@ -138,7 +138,7 @@ So $27 buys at most **~8.0 A100 hours** (not 10). If every stage ran to its time
 | 4 | `h2` | Modal A100 | ~0.5 h ($1.70) | "Not on the whiteboard" is a valid result (D2); continue |
 | 5 | `h3` | Modal A100 | ~3 h ($10.17; 1.5 base + 1.5 for doses; conservative). Timeout is 2 h, so 3 h = two calls (h3 resumes from its saved rows) | Base variant fails fluency → stop, report. Failing extra dose → dropped |
 | 6 | `analysis` | local CPU | 0 | — |
-| | **Total planned** | | **~5.3 h ≈ $18** (leaves ~$9 ≈ 2.7 h under the $27 cap for reruns) | If the guard refuses a call: stop, report, researcher decides (e.g. drop extra doses, fewer chats). Never raise the cap |
+| | **Total planned** | | **~5.3 h ≈ $18** (leaves ~$11 ≈ 3.2 h under the $29 cap for reruns) | If the guard refuses a call: stop, report, researcher decides (e.g. drop extra doses, fewer chats). Only the researcher raises the cap |
 
 Order H1 → H2 → H3 so that if money or time runs out, the earlier results still exist (side chat 02).
 
