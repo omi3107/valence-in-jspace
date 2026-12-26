@@ -41,7 +41,7 @@ Relayed from a side chat with the researcher, 2026-12-26. Same split as the main
 | Needs first | The H2-style split (u_J, u_nonJ, R²_J) at the 8 layers |
 | Trust | Follows the measured lens score at those layers, not the location: if the lens reads them as well as the late layers, B/D there are equally trustworthy |
 | Status | Exploratory whatever the score (planned after the pilot): can't change H1-H3. A strong result is a reason for a future pre-registered run on the middle layers |
-| D's control | C is matched to B, not D. Proposed (agent): compare D with step 2's MR, and only if the measured edit sizes are close; else label D "not size-checked" |
+| D's control (main run too) | Fixed in advance: measure size ratio = mean erase size of D / mean erase size of the whole-signal erase, same positions and layers, on unedited runs (measure-only hook), before any edited behaviour run. Ratio 0.90-1.10: compare D with the random erases matched to the whole signal. Otherwise: 3 random erases matched to D, pooled. Report the ratio and the branch |
 
 **Role of the lens:** step 1 picks the layers; step 2 doesn't use it; step 3 depends on it.
 
