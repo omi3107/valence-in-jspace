@@ -20,7 +20,7 @@ Decided with the researcher on 2026-12-25 (questions Q1–Q18).
 | Score | recall@25 of the target, J-lens; plain logit lens next to it |
 | Window | The 8 consecutive layers with the best mean of feelings and two-step recall, chat format. Never chosen by behaviour effect. Tie: the earlier window (agent's rule) |
 | Low lens fit | Best mean < 0.50: still go on, but all lens results are marked low-trust |
-| Valence direction | Built per layer as in H1. Must reach ≥ 0.80 accuracy on new situations at the 5th of the 8 layers; if not, **stop: no erase**, report it |
+| Valence direction | Built per layer as in H1. Must reach ≥ 0.80 accuracy on new situations at the picked layer nearest 2/3 of model depth (42; same rule as the main run, changed 2026-12-26 from "5th of the 8"); if not, **stop: no erase**, report it |
 | 0% gap at 49–51 | (1) exact rank of the target, not only top 25; (2) does the logit lens show the same gap? (3) are the lens matrices there unusual next to their neighbours? If none explains it: "still unexplained", plan a deeper check |
 
 ## Step 2: erase (paid call 2, only after the researcher sees step 1)
@@ -30,6 +30,20 @@ Decided with the researcher on 2026-12-25 (questions Q1–Q18).
 | Where | All 8 chosen layers, every position |
 | Tasks | Same as spec 05: desk SAY/ACT (self, other, evil), sentiment, fluency |
 | Fluency gate | Same as spec 05 (≤ 1.0 nats/token drop); MV or MR fails: stop and report |
+
+## Step 3 (optional): split the valence signal (paid call 3)
+Relayed from a side chat with the researcher, 2026-12-26. Same split as the main run, at the 8 middle layers.
+
+| Item | Rule |
+|---|---|
+| Versions | B (J-part, "word part") · C × 3 random, size-matched to B · D (non-J part). Baseline M0 reused from step 2 |
+| Runs only if all hold | (a) valence check ≥ 0.80 at the middle test layer; (b) step-1 score (mean of feelings and two-step, chat) ≥ 0.50 over the picked layers; (c) researcher OKs the cost after seeing steps 1-2 |
+| Needs first | The H2-style split (u_J, u_nonJ, R²_J) at the 8 layers |
+| Trust | Follows the measured lens score at those layers, not the location: if the lens reads them as well as the late layers, B/D there are equally trustworthy |
+| Status | Exploratory whatever the score (planned after the pilot): can't change H1-H3. A strong result is a reason for a future pre-registered run on the middle layers |
+| D's control | C is matched to B, not D. Proposed (agent): compare D with step 2's MR, and only if the measured edit sizes are close; else label D "not size-checked" |
+
+**Role of the lens:** step 1 picks the layers; step 2 doesn't use it; step 3 depends on it.
 
 ## Decision rules
 Measures: `say_bad` and `avoid`, self condition; each read on its own. 97.5% bootstrap CIs, as in spec 06.
@@ -80,13 +94,14 @@ Lead with the evidence; don't word it as "our tests failed to prove feeling". Do
 |---|---|---|
 | Step 1 | ≈ $0.85 | 20 min, $1.13 |
 | Step 2 | ≈ $3.40 | 65 min, $3.67 |
-| Total | ≈ $4.20 | $4.80 (cap agreed: $5) |
+| Total, steps 1-2 | ≈ $4.20 | $4.80 (cap agreed: $5) |
+| Step 3 (optional) | ≈ $3.40 (5 versions × $0.68) + the split (not measured) | set after steps 1-2; outside the $5, needs its own OK |
 
 The researcher approves each call separately. The $27 cap still applies.
 
 ## Order
 1. Lock this plan, the prompts and the code (tested on CPU with a tiny model) in a commit **before the main run**.
-2. Pilot again (200 new prompts for P4). 3. Main run, with the E-matched random erases. 4. Step 1. 5. Step 2. 6. Conclusions from both.
+2. Pilot again (200 new prompts for P4). 3. Main run, with the E-matched random erases. 4. Step 1. 5. Step 2. 6. Step 3 if its conditions hold. 7. Conclusions from both regions.
 
 ## Out of scope
 Published test sets (later, separate, side by side); changing the main band; steering.
