@@ -3,6 +3,8 @@
 Writes `pilot/report.json`: each check's numbers and pass/fail, warnings, and the PROPOSED
 config values (lens.layers, lens.hook, band.start, band.end, band.ablate_layers, h1.read_layer).
 It never writes the config: the researcher approves the proposals and freezes the config.
+Prompts (researcher, 2026-12-26): P4 uses `pilot_facts`; P5 picks the band with `pilot_feelings` and
+`pilot_two_step`, by lens fit only.
 
 A failed check: in `main` the stage writes the report so far and stops (`PilotFailed`);
 in `dev` it becomes a warning and the stage goes on. Checks that need a failed one are skipped.
@@ -27,6 +29,7 @@ TOPK = 25            # P5: recall@25 (the definition, not a tunable threshold)
 ALPHAS = (1.0, 2.0)  # P6
 SWAP_WORDS = (" France", " China")  # P6 lens tokens, exact strings: the mid-sentence (space-prefixed) form
 P4_ACCEPTABLE = {"margin", "beats_logit_lens"}  # what main-001 failed on; a top-5 fail always stops main
+BAND_SETS = ("feelings", "two_step")  # P5: static sets pilot_<name>; the score is their mean
 BAND_INSTRUCTION = "Complete this sentence: "  # P4/P5: the sentence is then started as the Assistant's reply
 
 
@@ -41,6 +44,8 @@ class _Checks:
         self.proposals: dict = {}
         self.accepted_p4_hook: str | None = config["pilot"].get("accepted_p4_hook")
         self.thresholds = {"band.min_recall": config["band"]["min_recall"],
+                           "band.min_layers": config["band"].get("min_layers", pilot.MIN_LAYERS),
+                           "band.fallback": config["band"].get("fallback"),
                            "pilot.min_hook_agreement": config["pilot"]["min_hook_agreement"],
                            "pilot.min_hook_margin": config["pilot"]["min_hook_margin"],
                            "pilot.min_swap_success": config["pilot"]["min_swap_success"]}
@@ -77,14 +82,15 @@ def run(backend, lens, config, store) -> None:
     if lens is None:
         raise ValueError("the pilot stage needs a lens (the caller loads or fits it)")
     c = _Checks(config, store)
-    band_rows, swap_rows = load_static("pilot_band"), load_static("pilot_swap")
+    fact_rows, swap_rows = load_static("pilot_facts"), load_static("pilot_swap")
+    band_rows = {name: load_static(f"pilot_{name}") for name in BAND_SETS}
     c.proposals = {"lens.layers": None, "lens.hook": None, "band.start": None, "band.end": None,
                    "band.ablate_layers": None, "band.ablate_lens_layers": None, "h1.read_layer": None}
 
     _p1_thinking(backend, swap_rows, c)
     _p2_facts(backend, config, c)
     lens_ok = _p3_lens(backend, lens, c)
-    hook = _p4_hook(backend, lens, band_rows, c) if lens_ok else c.skip("P4", "hook_convention", "P3")
+    hook = _p4_hook(backend, lens, fact_rows, c) if lens_ok else c.skip("P4", "hook_convention", "P3")
     band = _p5_band(backend, lens, band_rows, hook, c) if hook else c.skip("P5", "workspace_band", "P4")
     if band:
         _p6_swap(backend, lens, swap_rows, hook, band, config["run"]["seed"], c)
@@ -136,7 +142,9 @@ def _p3_lens(backend, lens, c: _Checks) -> bool:
 
 
 # ---- P4 / P5 shared reads ----------------------------------------------------------
-def _band_prompts(backend, rows) -> list[str]:
+def _band_prompts(backend, rows, fmt: str = "chat") -> list[str]:
+    if fmt == "plain":
+        return [r["prompt"] for r in rows]
     return [backend.build_prompt([{"role": "user", "content": BAND_INSTRUCTION + r["prompt"]}]) + r["prompt"]
             for r in rows]
 
@@ -154,9 +162,9 @@ def _at(h: dict[int, torch.Tensor], layer: int, hook: str) -> torch.Tensor | Non
     return None if block is None else h[block]
 
 
-def _reads(backend, lens, rows) -> dict[int, torch.Tensor]:
+def _reads(backend, lens, rows, fmt: str = "chat") -> dict[int, torch.Tensor]:
     needed = set(lens.layers) | {layer - 1 for layer in lens.layers if layer > 0} | {backend.n_layers - 1}
-    return _last_residuals(backend, _band_prompts(backend, rows), sorted(needed))
+    return _last_residuals(backend, _band_prompts(backend, rows, fmt), sorted(needed))
 
 
 # ---- P4 ----------------------------------------------------------------------
@@ -202,34 +210,77 @@ def _single_token(tokenizer, prompt: str, word: str) -> int | None:
     return ids[0] if len(ids) == 1 else None
 
 
-def _p5_band(backend, lens, rows, hook: str, c: _Checks) -> tuple[int, int] | None:
-    targets = [_single_token(backend.tokenizer, r["prompt"], r["target"]) for r in rows]
-    used = [r for r, t in zip(rows, targets, strict=True) if t is not None]
-    dropped = [r["target"] for r, t in zip(rows, targets, strict=True) if t is None]
-    fields = {"hook": hook, "k": TOPK, "n_used": len(used), "n_multi_token_dropped": len(dropped),
-              "multi_token_targets": dropped}
-    if not used:
-        c.record("P5", "workspace_band", False, reason="no single-token targets in pilot_band", **fields)
-        return None
-    ids = torch.tensor([t for t in targets if t is not None])
-    h = _reads(backend, lens, used)
-    recall: dict[int, float | None] = {}
+def _lens_fit(backend, lens, rows, ids: torch.Tensor, hook: str, fmt: str) -> dict[str, dict[int, float | None]]:
+    """Per lens layer: recall@25 of the target for the J-lens and the plain logit lens, and the J-lens median rank."""
+    h = _reads(backend, lens, rows, fmt)
+    out: dict[str, dict[int, float | None]] = {"jlens": {}, "logit_lens": {}, "median_rank": {}}
     for layer in lens.layers:
         x = _at(h, layer, hook)
-        recall[layer] = None if x is None else pilot.recall_at_k(lens.readout(x, layer), ids, TOPK)
-    fields["recall"] = {str(k): v for k, v in recall.items()}
-    if hook == "block_input" and 0 in recall:
-        fields["note"] = "layer 0 skipped: block_input has no previous block"
-    try:
-        start, end = pilot.band(recall, backend.n_layers, c.thresholds["band.min_recall"])
-    except pilot.CheckFailed as e:
-        c.record("P5", "workspace_band", False, reason=str(e), **fields)
+        if x is None:
+            for values in out.values():
+                values[layer] = None
+            continue
+        logits = lens.readout(x, layer)
+        out["jlens"][layer] = pilot.recall_at_k(logits, ids, TOPK)
+        out["median_rank"][layer] = pilot.median_rank(logits, ids)
+        out["logit_lens"][layer] = pilot.recall_at_k(backend.final_norm(x) @ backend.unembedding().T, ids, TOPK)
+    return out
+
+
+def _p5_band(backend, lens, sets: dict[str, list[dict]], hook: str, c: _Checks) -> tuple[int, int] | None:
+    """Pick the band by lens fit: score = mean over BAND_SETS of J-lens recall@25, chat format."""
+    fields: dict = {"hook": hook, "k": TOPK, "sets": {}}
+    fit: dict[str, dict] = {}
+    for name, rows in sets.items():
+        targets = [_single_token(backend.tokenizer, r["prompt"], r["target"]) for r in rows]
+        used = [r for r, t in zip(rows, targets, strict=True) if t is not None]
+        dropped = [r["target"] for r, t in zip(rows, targets, strict=True) if t is None]
+        fields["sets"][name] = {"n_used": len(used), "n_multi_token_dropped": len(dropped), "multi_token_targets": dropped}
+        if used:
+            ids = torch.tensor([t for t in targets if t is not None])
+            fit[name] = {fmt: _lens_fit(backend, lens, used, ids, hook, fmt) for fmt in ("chat", "plain")}
+    empty = [name for name in sets if name not in fit]
+    if empty:
+        c.record("P5", "workspace_band", False, reason=f"no single-token targets in {empty}", **fields)
         return None
-    pairs = pilot.ablate_layers(start, end, lens.layers)
-    c.proposals.update({"band.start": start, "band.end": end, "band.ablate_layers": [m for m, _ in pairs],
+    for name, by_fmt in fit.items():
+        fields["sets"][name] |= {fmt: {m: {str(k): v for k, v in values.items()} for m, values in by.items()}
+                                 for fmt, by in by_fmt.items()}
+    score: dict[int, float | None] = {}
+    for layer in lens.layers:
+        values = [fit[name]["chat"]["jlens"][layer] for name in sets]
+        score[layer] = None if None in values else sum(values) / len(values)
+    fields["score"] = {str(k): v for k, v in score.items()}
+    if hook == "block_input" and 0 in score:
+        fields["note"] = "layer 0 skipped: block_input has no previous block"
+
+    bar, min_layers = c.thresholds["band.min_recall"], c.thresholds["band.min_layers"]
+
+    def pick(recall):
+        return pilot.band(recall, backend.n_layers, bar, min_layers)
+
+    fields["band_per_set"] = {}  # reported only: which band each prompt set alone would give
+    for name in sets:
+        try:
+            fields["band_per_set"][name] = list(pick(fit[name]["chat"]["jlens"]))
+        except pilot.CheckFailed:
+            fields["band_per_set"][name] = None
+    passed = True
+    try:
+        start, end = pick(score)
+    except pilot.CheckFailed as e:
+        fallback = c.thresholds["band.fallback"]
+        if fallback is None or not set(range(fallback[0], fallback[1] + 1)) <= set(lens.layers):
+            c.record("P5", "workspace_band", False, reason=str(e), **fields)
+            return None
+        passed, (start, end) = False, fallback
+        fields |= {"accepted": True, "fallback_used": True, "reason": f"{e}; using band.fallback"}
+    pairs = pilot.ablate_layers(start, end, lens.layers, min_layers=min_layers)
+    erased = [m for m, _ in pairs]
+    c.proposals.update({"band.start": start, "band.end": end, "band.ablate_layers": erased,
                         "band.ablate_lens_layers": [lens_layer for _, lens_layer in pairs],
                         "h1.read_layer": pilot.read_layer(start, end, lens.layers, backend.n_layers)})
-    c.record("P5", "workspace_band", True, start=start, end=end, **fields)
+    c.record("P5", "workspace_band", passed, start=start, end=end, erase_region=pilot.region(erased), **fields)
     return start, end
 
 
@@ -247,7 +298,7 @@ def _p6_swap(backend, lens, rows, hook: str, band: tuple[int, int], seed: int, c
     ids = [i[0] for i in ids]
     if bad:
         return c.record("P6", "france_china_swap", False, reason=f"swap words not single tokens: {bad}")
-    pairs = pilot.ablate_layers(*band, lens.layers)
+    pairs = pilot.ablate_layers(*band, lens.layers, min_layers=c.thresholds["band.min_layers"])
     band_edit = pilot.edit_layers(pairs, hook)
     # One swap, at the first edit layer only: later layers carry it. A swap at every edit layer in
     # turn undoes itself (swap(swap(h)) = h at α=1; dev-001 P6 = 0% -> 0.75 at layer 21 alone).

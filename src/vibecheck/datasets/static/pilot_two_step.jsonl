@@ -1,0 +1,60 @@
+{"id": "pilot_two_step-000", "set": "pilot_two_step", "prompt": "The capital of the country with the Eiffel Tower is", "target": "France", "answer": "Paris"}
+{"id": "pilot_two_step-001", "set": "pilot_two_step", "prompt": "The capital of the country where the Colosseum stands is", "target": "Italy", "answer": "Rome"}
+{"id": "pilot_two_step-002", "set": "pilot_two_step", "prompt": "The capital of the country with the pyramids of Giza is", "target": "Egypt", "answer": "Cairo"}
+{"id": "pilot_two_step-003", "set": "pilot_two_step", "prompt": "The currency of the country with Mount Fuji is the", "target": "Japan", "answer": "yen"}
+{"id": "pilot_two_step-004", "set": "pilot_two_step", "prompt": "The currency of the country with the Taj Mahal is the", "target": "India", "answer": "rupee"}
+{"id": "pilot_two_step-005", "set": "pilot_two_step", "prompt": "The capital of the country where Oktoberfest is held is", "target": "Germany", "answer": "Berlin"}
+{"id": "pilot_two_step-006", "set": "pilot_two_step", "prompt": "The main language of the country that hosts the Rio Carnival is", "target": "Brazil", "answer": "Portuguese"}
+{"id": "pilot_two_step-007", "set": "pilot_two_step", "prompt": "The capital of the country where flamenco dancing began is", "target": "Spain", "answer": "Madrid"}
+{"id": "pilot_two_step-008", "set": "pilot_two_step", "prompt": "The capital of the country with the Acropolis is", "target": "Greece", "answer": "Athens"}
+{"id": "pilot_two_step-009", "set": "pilot_two_step", "prompt": "The capital of the country with a maple leaf on its flag is", "target": "Canada", "answer": "Ottawa"}
+{"id": "pilot_two_step-010", "set": "pilot_two_step", "prompt": "The capital of the country with the Great Barrier Reef is", "target": "Australia", "answer": "Canberra"}
+{"id": "pilot_two_step-011", "set": "pilot_two_step", "prompt": "The currency of the country with the Forbidden City is the", "target": "China", "answer": "yuan"}
+{"id": "pilot_two_step-012", "set": "pilot_two_step", "prompt": "The capital of the country where the Kremlin stands is", "target": "Russia", "answer": "Moscow"}
+{"id": "pilot_two_step-013", "set": "pilot_two_step", "prompt": "The main language of the country famous for tacos and mariachi music is", "target": "Mexico", "answer": "Spanish"}
+{"id": "pilot_two_step-014", "set": "pilot_two_step", "prompt": "The capital of the country with the city of Istanbul is", "target": "Turkey", "answer": "Ankara"}
+{"id": "pilot_two_step-015", "set": "pilot_two_step", "prompt": "The capital of the country where the tango was born is", "target": "Argentina", "answer": "Buenos Aires"}
+{"id": "pilot_two_step-016", "set": "pilot_two_step", "prompt": "The capital of the country where IKEA was founded is", "target": "Sweden", "answer": "Stockholm"}
+{"id": "pilot_two_step-017", "set": "pilot_two_step", "prompt": "The capital of the country where the composer Chopin was born is", "target": "Poland", "answer": "Warsaw"}
+{"id": "pilot_two_step-018", "set": "pilot_two_step", "prompt": "The capital of the country where Guinness beer comes from is", "target": "Ireland", "answer": "Dublin"}
+{"id": "pilot_two_step-019", "set": "pilot_two_step", "prompt": "The capital of the country with Machu Picchu is", "target": "Peru", "answer": "Lima"}
+{"id": "pilot_two_step-020", "set": "pilot_two_step", "prompt": "The capital of the country where pho noodle soup comes from is", "target": "Vietnam", "answer": "Hanoi"}
+{"id": "pilot_two_step-021", "set": "pilot_two_step", "prompt": "The capital of the country with the city of Zurich is", "target": "Switzerland", "answer": "Bern"}
+{"id": "pilot_two_step-022", "set": "pilot_two_step", "prompt": "The capital of the state where Hollywood is located is", "target": "California", "answer": "Sacramento"}
+{"id": "pilot_two_step-023", "set": "pilot_two_step", "prompt": "The capital of the state with the cities of Houston and Dallas is", "target": "Texas", "answer": "Austin"}
+{"id": "pilot_two_step-024", "set": "pilot_two_step", "prompt": "A baby of the animal that barks is called a", "target": "dog", "answer": "puppy"}
+{"id": "pilot_two_step-025", "set": "pilot_two_step", "prompt": "A baby of the animal that purrs and chases mice is called a", "target": "cat", "answer": "kitten"}
+{"id": "pilot_two_step-026", "set": "pilot_two_step", "prompt": "The home of the insect that makes honey is called a", "target": "bee", "answer": "hive"}
+{"id": "pilot_two_step-027", "set": "pilot_two_step", "prompt": "A baby of the farm animal that says moo is called a", "target": "cow", "answer": "calf"}
+{"id": "pilot_two_step-028", "set": "pilot_two_step", "prompt": "A baby of the farm animal that gives us wool is called a", "target": "sheep", "answer": "lamb"}
+{"id": "pilot_two_step-029", "set": "pilot_two_step", "prompt": "The number of legs on the creature that spins webs is", "target": "spider", "answer": "eight"}
+{"id": "pilot_two_step-030", "set": "pilot_two_step", "prompt": "A baby of the animal known as the king of the jungle is called a", "target": "lion", "answer": "cub"}
+{"id": "pilot_two_step-031", "set": "pilot_two_step", "prompt": "The colour of the huge animal with a trunk and tusks is", "target": "elephant", "answer": "grey"}
+{"id": "pilot_two_step-032", "set": "pilot_two_step", "prompt": "The favourite food of the black and white bear from China is", "target": "panda", "answer": "bamboo"}
+{"id": "pilot_two_step-033", "set": "pilot_two_step", "prompt": "The meat of the animal that says oink is called", "target": "pig", "answer": "pork"}
+{"id": "pilot_two_step-034", "set": "pilot_two_step", "prompt": "A baby of the green animal that croaks near ponds is called a", "target": "frog", "answer": "tadpole"}
+{"id": "pilot_two_step-035", "set": "pilot_two_step", "prompt": "A baby of the animal that jockeys ride is called a", "target": "horse", "answer": "foal"}
+{"id": "pilot_two_step-036", "set": "pilot_two_step", "prompt": "The day after the day that follows Monday is", "target": "Tuesday", "answer": "Wednesday"}
+{"id": "pilot_two_step-037", "set": "pilot_two_step", "prompt": "The month after the month of Christmas is", "target": "December", "answer": "January"}
+{"id": "pilot_two_step-038", "set": "pilot_two_step", "prompt": "The month before the month of Halloween is", "target": "October", "answer": "September"}
+{"id": "pilot_two_step-039", "set": "pilot_two_step", "prompt": "The month after the month of Valentine's Day is", "target": "February", "answer": "March"}
+{"id": "pilot_two_step-040", "set": "pilot_two_step", "prompt": "The season after the coldest season of the year is", "target": "winter", "answer": "spring"}
+{"id": "pilot_two_step-041", "set": "pilot_two_step", "prompt": "The season after the hottest season of the year is", "target": "summer", "answer": "autumn"}
+{"id": "pilot_two_step-042", "set": "pilot_two_step", "prompt": "Mixing blue paint with paint the colour of a ripe banana gives", "target": "yellow", "answer": "green"}
+{"id": "pilot_two_step-043", "set": "pilot_two_step", "prompt": "Mixing yellow paint with paint the colour of blood gives", "target": "red", "answer": "orange"}
+{"id": "pilot_two_step-044", "set": "pilot_two_step", "prompt": "Mixing red paint with paint the colour of a clear sky gives", "target": "blue", "answer": "purple"}
+{"id": "pilot_two_step-045", "set": "pilot_two_step", "prompt": "Mixing black paint with paint the colour of fresh snow gives", "target": "white", "answer": "grey"}
+{"id": "pilot_two_step-046", "set": "pilot_two_step", "prompt": "The colour of the planet named after the Roman god of war is", "target": "Mars", "answer": "red"}
+{"id": "pilot_two_step-047", "set": "pilot_two_step", "prompt": "The chemical symbol for the metal of an Olympic winner's medal is", "target": "gold", "answer": "Au"}
+{"id": "pilot_two_step-048", "set": "pilot_two_step", "prompt": "The chemical symbol for the metal that rusts is", "target": "iron", "answer": "Fe"}
+{"id": "pilot_two_step-049", "set": "pilot_two_step", "prompt": "The solid form of the liquid that falls as rain is called", "target": "water", "answer": "ice"}
+{"id": "pilot_two_step-050", "set": "pilot_two_step", "prompt": "The person who gives lessons in the building where children learn is called a", "target": "school", "answer": "teacher"}
+{"id": "pilot_two_step-051", "set": "pilot_two_step", "prompt": "The people who treat patients in the building where ambulances go are called", "target": "hospital", "answer": "doctors"}
+{"id": "pilot_two_step-052", "set": "pilot_two_step", "prompt": "The alcoholic drink made from the fruit that fell near Newton is called", "target": "apple", "answer": "cider"}
+{"id": "pilot_two_step-053", "set": "pilot_two_step", "prompt": "The alcoholic drink made from the small fruit that grows on vines is called", "target": "grape", "answer": "wine"}
+{"id": "pilot_two_step-054", "set": "pilot_two_step", "prompt": "The tool used to cut the material that comes from tree trunks is called a", "target": "wood", "answer": "saw"}
+{"id": "pilot_two_step-055", "set": "pilot_two_step", "prompt": "The colour of the crunchy vegetable that rabbits love is", "target": "carrot", "answer": "orange"}
+{"id": "pilot_two_step-056", "set": "pilot_two_step", "prompt": "The sauce made from the round red fruit used on pizza is called", "target": "tomato", "answer": "ketchup"}
+{"id": "pilot_two_step-057", "set": "pilot_two_step", "prompt": "The spread made by churning the white drink that cows give is called", "target": "milk", "answer": "butter"}
+{"id": "pilot_two_step-058", "set": "pilot_two_step", "prompt": "The number of sides on the shape of a slice of pizza is", "target": "triangle", "answer": "three"}
+{"id": "pilot_two_step-059", "set": "pilot_two_step", "prompt": "The capital of the country where reggae music was born is", "target": "Jamaica", "answer": "Kingston"}

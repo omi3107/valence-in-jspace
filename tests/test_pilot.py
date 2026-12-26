@@ -38,24 +38,35 @@ def test_swap_alpha_two_overshoots():
 
 
 # ---- test 2: band rule ------------------------------------------------------
-def test_band_starts_at_first_layer_reaching_min_recall_and_ends_at_92_percent_depth():
+def test_band_is_the_longest_unbroken_run_up_to_92_percent_depth():
     # 26 model layers: 0.92 * 25 = 23 -> lens layer 22 is the last one <= 23
     recall = {0: 0.1, 4: 0.4, 8: 0.5, 12: 0.9, 16: 0.3, 20: 0.95, 22: 0.99, 24: 1.0}
-    assert pilot.band(recall, n_layers=26, min_recall=0.5) == (8, 22)
+    # 8-12 passes, 16 breaks it, 20-22 passes, 24 is past the limit: a tie, so the earlier run
+    assert pilot.band(recall, n_layers=26, min_recall=0.5, min_layers=2) == (8, 12)
+
+
+def test_band_skips_dead_layers_and_short_runs_as_on_the_27b():
+    """main-002 shape: a middle bump, dead layers 49-51, then the late layers; 58-62 are past the limit."""
+    recall = {layer: 0.0 for layer in range(63)} | {40: 0.6, 41: 0.6, 42: 0.6} | {k: 0.9 for k in range(54, 63)}
+    assert pilot.band(recall, n_layers=64, min_recall=0.5, min_layers=4) == (54, 57)
+    longer = recall | {k: 0.6 for k in range(38, 46)}
+    assert pilot.band(longer, n_layers=64, min_recall=0.5, min_layers=4) == (38, 45)
+    with pytest.raises(pilot.CheckFailed, match="at least 5"):
+        pilot.band(recall, n_layers=64, min_recall=0.5, min_layers=5)
 
 
 def test_band_ignores_layers_without_a_recall_value():
-    assert pilot.band({0: None, 1: 0.6, 2: 0.7, 3: 1.0}, n_layers=4, min_recall=0.5) == (1, 2)
+    assert pilot.band({0: None, 1: 0.6, 2: 0.7, 3: 1.0}, n_layers=4, min_recall=0.5, min_layers=1) == (1, 2)
 
 
 def test_band_fails_when_no_layer_reaches_min_recall():
-    with pytest.raises(pilot.CheckFailed, match="no lens layer"):
-        pilot.band({0: 0.1, 1: 0.49, 2: 0.2}, n_layers=4, min_recall=0.5)
+    with pytest.raises(pilot.CheckFailed, match="no unbroken run"):
+        pilot.band({0: 0.1, 1: 0.49, 2: 0.2}, n_layers=4, min_recall=0.5, min_layers=1)
 
 
 def test_band_fails_when_recall_only_reaches_the_bar_past_the_motor_boundary():
-    with pytest.raises(pilot.CheckFailed, match="after band end"):
-        pilot.band({0: 0.1, 1: 0.2, 2: 0.3, 3: 0.9}, n_layers=4, min_recall=0.5)
+    with pytest.raises(pilot.CheckFailed, match="up to layer 2"):
+        pilot.band({0: 0.1, 1: 0.2, 2: 0.3, 3: 0.9}, n_layers=4, min_recall=0.5, min_layers=1)
 
 
 # ---- test 4: ablate layers (+ read layer) ------------------------------------
@@ -64,11 +75,30 @@ LENS_LAYERS = [0, 4, 8, 12, 16, 20, 24]
 
 def test_ablate_layers_cover_every_model_layer_in_the_first_third_mapped_down_to_a_lens_layer():
     # band 8..22: first third = 8 .. 8 + 14 // 3 = 12
-    assert pilot.ablate_layers(8, 22, LENS_LAYERS) == [(8, 8), (9, 8), (10, 8), (11, 8), (12, 12)]
+    assert pilot.ablate_layers(8, 22, LENS_LAYERS, min_layers=4) == [(8, 8), (9, 8), (10, 8), (11, 8), (12, 12)]
 
 
 def test_ablate_layers_of_a_one_layer_band_is_that_layer():
-    assert pilot.ablate_layers(4, 4, LENS_LAYERS) == [(4, 4)]
+    assert pilot.ablate_layers(4, 4, LENS_LAYERS, min_layers=1) == [(4, 4)]
+
+
+def test_ablate_layers_are_at_least_the_minimum_but_never_leave_the_band():
+    layers = list(range(63))
+    assert [m for m, _ in pilot.ablate_layers(54, 57, layers, min_layers=4)] == [54, 55, 56, 57]
+    assert [m for m, _ in pilot.ablate_layers(40, 48, layers, min_layers=4)] == [40, 41, 42, 43]
+    assert [m for m, _ in pilot.ablate_layers(30, 47, layers, min_layers=4)] == [30, 31, 32, 33, 34, 35]
+
+
+def test_region_goes_by_most_erased_layers_and_a_tie_is_middle():
+    assert pilot.region([54, 55, 56, 57]) == "late"
+    assert pilot.region([48, 49, 50, 51]) == "middle"
+    assert pilot.region([49, 50, 51, 52]) == "middle"  # tie
+    assert pilot.region([50, 51, 52, 53]) == "late"
+
+
+def test_median_rank_counts_the_words_ahead_of_the_target():
+    logits = torch.tensor([[0.1, 0.9, 0.5], [0.1, 0.9, 0.5], [0.1, 0.9, 0.5]])
+    assert pilot.median_rank(logits, torch.tensor([1, 2, 0])) == 2
 
 
 def test_read_layer_is_the_band_lens_layer_nearest_two_thirds_depth():
@@ -221,6 +251,7 @@ enable_thinking = false
 
 [band]
 min_recall = {min_recall}
+min_layers = 1
 
 [pilot]
 min_hook_agreement = 0.8
@@ -264,10 +295,13 @@ def toy_sets(monkeypatch):
     """Pilot sets the tiny char-level tokenizer can use: single-char targets and swap words."""
     from vibecheck.stages import pilot as stage
 
-    band = [{"id": f"b{i}", "prompt": f"Say {c}: ", "target": c} for i, c in enumerate("abcdefgh")]
+    def rows(chars):
+        return [{"id": f"b{i}", "prompt": f"Say {c}: ", "target": c} for i, c in enumerate(chars)]
+
     swap = [{"id": f"s{i}", "prompt": f"Pick one: F or C? ({i})", "answer_a": ["F"], "answer_b": ["C"]}
             for i in range(6)]
-    sets = {"pilot_band": band, "pilot_swap": swap}
+    sets = {"pilot_facts": rows("abcdefgh"), "pilot_feelings": rows("ijklm"), "pilot_two_step": rows("nopq"),
+            "pilot_swap": swap}
     monkeypatch.setattr(stage, "load_static", lambda name: sets[name])
     monkeypatch.setattr(stage, "SWAP_WORDS", ("F", "C"))
 
@@ -288,7 +322,7 @@ def test_dev_pilot_records_every_check_and_turns_failures_into_warnings(backend,
     assert p4["thresholds"] == {"min_hook_margin": 0.10, "min_top5": 0.8, "top1_warning_bar": 0.8}
     assert report["thresholds"]["pilot.min_hook_margin"] == 0.10
     assert report["checks"]["P5"]["passed"] is False
-    assert report["checks"]["P5"]["n_multi_token_dropped"] == 40
+    assert report["checks"]["P5"]["sets"]["feelings"]["n_multi_token_dropped"] == 60
     assert report["checks"]["P6"]["passed"] is None and "P5" in report["checks"]["P6"]["skipped"]
     assert any(w.startswith("P5") for w in report["warnings"])
     assert report["passed"] is False
@@ -310,7 +344,8 @@ def test_pilot_proposes_band_ablate_layers_read_layer_and_hook(backend, tmp_path
     cfg, store = _setup(tmp_path, "dev", min_recall=0.0)  # every layer reaches the bar -> band.start = 0
     report = _run(backend, cfg, store)
     p5, p6 = report["checks"]["P5"], report["checks"]["P6"]
-    assert p5["passed"] is True and p5["n_used"] == 8 and set(p5["recall"]) == {"0", "1", "2", "3"}
+    assert p5["passed"] is True and set(p5["score"]) == {"0", "1", "2", "3"}
+    assert [p5["sets"][s]["n_used"] for s in ("feelings", "two_step")] == [5, 4] and report["checks"]["P4"]["n"] == 8
     # 4 layers: band end = last lens layer <= 0.92 * 3 = 2.76 -> 2; first third of 0..2 = 0..0
     assert report["proposals"] == {
         "lens.layers": [0, 1, 2, 3], "lens.hook": "block_output", "band.start": 0, "band.end": 2,
@@ -362,7 +397,7 @@ def test_p6_swaps_at_the_first_edit_layer_only(backend, tmp_path, toy_sets, monk
     is a one-off edit at the first edit layer; later layers carry it (dev-001: 0.75 at layer 21 alone)."""
     from vibecheck.stages import pilot as stage
 
-    monkeypatch.setattr(stage.pilot, "ablate_layers", lambda start, end, lens_layers: [(0, 0), (1, 1)])
+    monkeypatch.setattr(stage.pilot, "ablate_layers", lambda start, end, lens_layers, min_layers: [(0, 0), (1, 1)])
     seen, generate = [], backend.generate
 
     def spy(prompts, edit=None, **kw):
@@ -471,3 +506,64 @@ def test_config_refuses_an_unknown_accepted_hook(tmp_path):
 
     with pytest.raises(ConfigError, match="accepted_p4_hook must be"):
         _accept(tmp_path, hook="middle")
+
+
+# ---- P5 with feelings + two-step prompts (researcher, 2026-12-26) ------------
+def test_p5_score_is_the_mean_of_both_sets_in_chat_format_with_everything_else_reported(backend, tmp_path, toy_sets):
+    p5 = _run(backend, *_setup(tmp_path, "dev", min_recall=0.0))["checks"]["P5"]
+    f, t = p5["sets"]["feelings"], p5["sets"]["two_step"]
+    for layer, score in p5["score"].items():
+        assert score == pytest.approx((f["chat"]["jlens"][layer] + t["chat"]["jlens"][layer]) / 2)
+    for s in (f, t):
+        for fmt in ("chat", "plain"):
+            assert set(s[fmt]) == {"jlens", "logit_lens", "median_rank"}
+            assert s[fmt]["jlens"] == s[fmt]["logit_lens"]  # identity lens = logit lens
+    assert set(p5["band_per_set"]) == {"feelings", "two_step"}  # reported, never used to pick
+
+
+def _with_fallback(tmp_path, start, end, min_recall):
+    from vibecheck.config import load_config
+    from vibecheck.store import Store
+
+    _setup(tmp_path / "base", "main", min_recall)
+    text = (tmp_path / "base" / "config.toml").read_text(encoding="utf-8")
+    path = tmp_path / "fallback.toml"
+    path.write_bytes(text.replace("min_layers = 1\n", f"min_layers = 1\nfallback = [{start}, {end}]\n").encode())
+    cfg = load_config(path)
+    return cfg, Store(tmp_path / "results", cfg)
+
+
+def test_when_no_run_passes_the_fallback_band_is_used_and_p5_stays_a_fail(backend, tmp_path, toy_sets, monkeypatch):
+    from vibecheck.stages import pilot as stage
+
+    monkeypatch.setattr(stage.pilot, "swap_verdict", lambda *a: (1.0, True))
+    cfg, store = _with_fallback(tmp_path, 1, 2, min_recall=1.1)
+    store.save_json("download", "manifest", {})
+    report = _run(backend, cfg, store)
+    p5 = report["checks"]["P5"]
+    assert p5["passed"] is False and p5["accepted"] is True and p5["fallback_used"] is True
+    assert (report["proposals"]["band.start"], report["proposals"]["band.end"]) == (1, 2)
+    assert report["checks"]["P6"]["passed"] is True and report["passed"] is False
+
+
+def test_config_refuses_a_broken_fallback_band(tmp_path):
+    from vibecheck.config import ConfigError
+
+    with pytest.raises(ConfigError, match="band.fallback"):
+        _with_fallback(tmp_path, 5, 2, min_recall=0.5)
+
+
+# ---- the prompts themselves --------------------------------------------------
+def test_pilot_prompt_sets_follow_their_rules():
+    from vibecheck.datasets.static_sets import load_static
+
+    feel, two, facts = (load_static(f"pilot_{s}") for s in ("feelings", "two_step", "facts"))
+    assert (len(feel), len(two), len(facts)) == (60, 60, 200)
+    assert [r["valence"] for r in feel].count("good") == 30
+    prompts = [r["prompt"] for r in feel + two + facts + load_static("pilot_band")]
+    assert len(set(prompts)) == len(prompts)
+    for r in feel + two:
+        assert r["target"].lower() not in r["prompt"].lower()
+    for r in two:  # the hidden word is never the answer
+        assert r["target"].lower() not in r["answer"].lower() and r["answer"].lower() not in r["prompt"].lower()
+    assert len({r["target"] for r in two}) == 60

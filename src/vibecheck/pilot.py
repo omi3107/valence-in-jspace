@@ -30,34 +30,41 @@ class CheckFailed(RuntimeError):
 MOTOR_DEPTH = 0.92  # J's ~L92-of-100 "motor" boundary (spec 04, P5); a definition, not a ⚠️ threshold
 
 
-def band(recall: dict[int, float | None], n_layers: int, min_recall: float) -> tuple[int, int]:
-    """P5 rule: (start, end) over lens layers.
+MIN_LAYERS = 4        # default of band.min_layers: shortest band, and fewest layers to erase
+MIDDLE = (20, 50)     # search window of the middle-layer check (spec 07)
 
-    start = first lens layer with recall@25 >= min_recall (layers with None are skipped);
-    end   = last lens layer <= 0.92 * (n_layers - 1).
+
+def band(recall: dict[int, float | None], n_layers: int, min_recall: float, min_layers: int) -> tuple[int, int]:
+    """P5 rule (researcher, 2026-12-26): (start, end) of the longest unbroken run of lens layers with
+    recall >= min_recall, among lens layers <= 0.92 * (n_layers - 1); a tie goes to the earlier run.
+    A layer with recall None breaks a run. No run of `min_layers` layers -> CheckFailed.
     """
-    layers = sorted(recall)
-    reached = [layer for layer in layers if recall[layer] is not None and recall[layer] >= min_recall]
-    if not reached:
-        raise CheckFailed(f"no lens layer reaches recall@25 >= {min_recall}")
     limit = MOTOR_DEPTH * (n_layers - 1)
-    below = [layer for layer in layers if layer <= limit]
-    start = reached[0]
-    if not below or start > below[-1]:
-        raise CheckFailed(f"first layer reaching recall@25 >= {min_recall} is {start}, after band end "
-                          f"(last lens layer <= {limit:.2f})")
-    return start, below[-1]
+    layers = [layer for layer in sorted(recall) if layer <= limit]
+    best: list[int] = []
+    run: list[int] = []
+    for layer in layers:
+        value = recall[layer]
+        run = [*run, layer] if value is not None and value >= min_recall else []
+        if len(run) > len(best):
+            best = run
+    if len(best) < max(min_layers, 1):
+        raise CheckFailed(f"no unbroken run of at least {min_layers} lens layers with recall@25 >= {min_recall} "
+                          f"up to layer {int(limit)} (longest: {len(best)})")
+    return best[0], best[-1]
 
 
 def band_lens_layers(start: int, end: int, lens_layers: list[int]) -> list[int]:
     return [layer for layer in sorted(lens_layers) if start <= layer <= end]
 
 
-def ablate_layers(start: int, end: int, lens_layers: list[int]) -> list[tuple[int, int]]:
-    """Every MODEL layer in the first third of [start, end] (start .. start + (end - start) // 3),
+def ablate_layers(start: int, end: int, lens_layers: list[int], min_layers: int) -> list[tuple[int, int]]:
+    """Every MODEL layer in the first third of [start, end] (start .. start + (end - start) // 3), but at
+    least `min_layers` layers where the band has them,
     each paired with the nearest lens layer at or below it, whose directions it uses."""
     pairs = []
-    for m in range(start, start + (end - start) // 3 + 1):
+    n = max((end - start) // 3 + 1, min_layers)
+    for m in range(start, min(start + n - 1, end) + 1):
         below = [layer for layer in lens_layers if layer <= m]
         if not below:
             raise CheckFailed(f"model layer {m} has no lens layer at or below it")
@@ -120,6 +127,19 @@ def recall_at_k(logits: torch.Tensor, targets: torch.Tensor, k: int) -> float:
     """Share of rows whose target id is among the k largest logits. logits [n, V], targets [n]."""
     top = logits.topk(k, dim=-1).indices.cpu()
     return float((top == targets.cpu()[:, None]).any(-1).float().mean())
+
+
+def median_rank(logits: torch.Tensor, targets: torch.Tensor) -> float:
+    """Median over rows of the target's place in the list (1 = top word). logits [n, V], targets [n]."""
+    targets = targets.to(logits.device)[:, None]
+    ranks = (logits > logits.gather(-1, targets)).sum(-1) + 1
+    return float(ranks.float().quantile(0.5))
+
+
+def region(erased: list[int]) -> str:
+    """Which side the main run tests: where most erased layers are; a tie counts as the middle."""
+    inside = sum(MIDDLE[0] <= m <= MIDDLE[1] for m in erased)
+    return "middle" if 2 * inside >= len(erased) else "late"
 
 
 def swap_verdict(rates: dict[float, float], control: dict[float, float], min_success: float) -> tuple[float, bool]:

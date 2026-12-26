@@ -45,7 +45,8 @@ ALLOWED: dict[str, set[str]] = {
     "store": {"root"},
     "lens": {"kind", "repo_id", "filename", "revision", "layers", "hook", "fit_repo_commit",
              "fit_n_prompts", "fit_max_seq_len", "fit_dim_batch", "fit_run_id"},  # fit_*: dev stage fit_lens (T11)
-    "band": {"start", "end", "ablate_layers", "min_recall"},
+    "band": {"start", "end", "ablate_layers", "min_recall",
+             "min_layers", "fallback"},  # P5 rule of 2026-12-26: shortest band; [start, end] when none passes
     "pilot": {"min_hook_agreement", "min_hook_margin", "min_swap_success",
               "accepted_p4_hook"},  # T12: go on past a failed P4 with this hook (still reported as failed)
     "data": {
@@ -162,6 +163,10 @@ def load_config(path: str | Path) -> Config:
     hook = raw.get("pilot", {}).get("accepted_p4_hook")
     if hook is not None and hook not in HOOKS:
         raise ConfigError(f"pilot.accepted_p4_hook must be one of {list(HOOKS)}, got {hook!r}")
+    fallback = raw.get("band", {}).get("fallback")
+    if fallback is not None and not (isinstance(fallback, list) and len(fallback) == 2
+                                     and all(type(x) is int for x in fallback) and 0 <= fallback[0] <= fallback[1]):
+        raise ConfigError(f"band.fallback must be [start, end] with 0 <= start <= end, got {fallback!r}")
     return Config(raw, path, hashlib.sha256(data).hexdigest(), text)
 
 

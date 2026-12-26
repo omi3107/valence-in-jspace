@@ -25,6 +25,9 @@ STATIC_SETS = (
     "sentiment",
     "pilot_band",
     "pilot_swap",
+    "pilot_feelings",
+    "pilot_two_step",
+    "pilot_facts",
 )
 
 
