@@ -47,19 +47,33 @@ Measures: `say_bad` and `avoid`, self condition; each read on its own. 97.5% boo
 The limits 1, 2 and 15 are judgement, not from a paper. Claims cover only these 8 layers and these tests.
 
 ## Reading both results
-"Late" = main-run version E (whole valence direction, layers 54–55) against A, with the same limits. Read per measure.
+Decided with the researcher, 2026-12-25/26 (partly relayed from a side chat).
+
+**Order:** (1) each region on its own, with its number of erased layers ("8 middle layers: ...; 4 late layers: ..."); (2) the side-by-side table. Per measure (SAY, ACT).
+
+"Late" = version E (whole valence signal) in the main run, against A and 3 random erases size-matched to E (added 2026-12-25, before the freeze). Same rules and limits as the middle.
 
 | Middle | Late | We say |
 |---|---|---|
-| Changes | Changes | Valence matters in both places |
-| Changes | No meaningful change | Seems to matter earlier; the late test would have missed it |
-| No meaningful change | Changes | Seems to matter mostly near the output |
+| Changes | Changes | Erasing the valence signal changed the answers in both regions |
+| Changes | No meaningful change | Only the middle-layers erase changed the answers; the late-layers test would have missed it |
+| No meaningful change | Changes | Only the late-layers erase changed the answers; the middle-layers test would have missed it |
 | No meaningful change | No meaningful change | No sign that it drives behaviour in these tests |
 | Unclear in either | | No conclusion about that part |
 
 - "At most a small change" is reported in those words and counts as "unclear" in this table (agent's reading of the strict main limit).
-- Always state: 8 layers erased in the middle, 2 late. Results show **function, not feeling**.
-- **Late control:** run C is size-matched to B, not E. Decided 2026-12-25: the main run adds 3 random erases size-matched to E (≈ $2, estimate; before the freeze). "Late changes" needs E to beat both A and these, same rule as the middle.
+- **No ranking:** never say middle or late "matters more". Erase sizes differ (main run at least 4 layers, middle 8) and a middle erase has more layers after it.
+- **Why the sizes differ:** the late region has no 8 workable layers (49-51 read at 0%; 58-63 are near the output, where an erase may only change word choice or break fluency). The middle keeps 8 so later layers can rebuild the signal less easily.
+- **Who picks what:** the pilot re-run picks the main run's layers; step 1 here picks the middle 8. If the main pick lands in the middle, roles swap and the later check erases 54-57 (rule in tracker §5, not approved yet).
+- **Optional, labelled "one possible reading, not directly tested":** the middle may reflect valence used in reasoning, late layers may be more word-like. Support only with the two-step lens result and R²_J per region; the erase itself doesn't test this.
+
+### What we claim (researcher's framing)
+If the results show it:
+> Erasing the valence signal in the middle/late layers changed what the model says (SAY) and does (ACT), and random erases of the same size did not. This is evidence that the signal helps drive the model's behaviour. Whether the model actually feels anything is a separate question, which we leave open.
+
+Lead with the evidence; don't word it as "our tests failed to prove feeling". Don't claim that the model feels, or that it doesn't.
+
+**Words:** "valence signal" (main term) or "good-bad signal" (plain explanations), never the model's "feeling". The prompt group "feelings" keeps its name: it's about people in the text.
 
 ## Cost (estimates)
 | Call | Expected | Limit |
