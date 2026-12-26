@@ -272,3 +272,122 @@ def test_the_modal_app_adds_the_package_with_that_filter():
 
     assert len(calls) == 1
     assert {k.arg: ast.unparse(k.value) for k in calls[0].keywords} == {"ignore": "plan.image_ignore"}
+
+
+# ---- the cap is per calendar month (researcher, 2026-12-26: credit resets every month) ------
+def test_spent_counts_only_calls_of_the_asked_month(tmp_path):
+    log = _log(tmp_path, [
+        {"stage": "pilot", "gpu": "A100-80GB", "seconds": 60, "usd": 5.0, "start_utc": "2026-12-30T10:00:00+00:00"},
+        {"stage": "pilot", "gpu": "A100-80GB", "seconds": 60, "usd": 2.0, "start_utc": "2027-01-02T10:00:00+00:00"},
+        {"stage": "h3", "gpu": "A100-80GB", "seconds": 7200, "usd": 6.0, "start_utc": "2026-12-31T23:30:00+00:00"},
+        {"stage": "pilot", "gpu": "A100-80GB", "seconds": 60, "usd": 0.5},
+    ])
+    # a call across the month end counts in both months, an undated row in every month (never too low)
+    assert plan.usd_spent(log, month="2026-12") == pytest.approx(5.0 + 6.0 + 0.5)
+    assert plan.usd_spent(log, month="2027-01") == pytest.approx(2.0 + 6.0 + 0.5)
+    assert plan.usd_spent(log) == pytest.approx(13.5)  # no month: everything
+
+
+def test_budget_check_uses_this_month_only(tmp_path):
+    specs = plan.function_specs(load_config(MAIN))
+    log = _log(tmp_path, [{"stage": "h3", "gpu": "A100-80GB", "seconds": 60, "usd": 28.0,
+                           "start_utc": "2026-12-28T10:00:00+00:00"}])
+    with pytest.raises(plan.BudgetError):
+        plan.budget_check("pilot", specs, log, month="2026-12")
+    assert plan.budget_check("pilot", specs, log, month="2027-01")["spent"] == 0.0
+
+
+def test_logged_calls_carry_their_start_time_and_count_this_month(tmp_path):
+    specs = plan.function_specs(load_config(MAIN))
+    row = plan.log_call(tmp_path, run_id="r", stage="pilot", spec=specs["pilot"], seconds=1800)
+    assert row["start_utc"].endswith("+00:00")
+    assert plan.usd_spent(tmp_path / "modal_usage.jsonl", month=plan.this_month()) == pytest.approx(row["usd"])
+
+
+# ---- progress survives Modal's time limit -----------------------------------------------
+class _Clock:
+    t = 0.0
+
+    def __call__(self):
+        return self.t
+
+
+def _rows_stage(clock, n, step):
+    """A resumable stage: skips rows already on disk, like h3."""
+    def stage(name, config, store, backend=None, lens=None):
+        path = store.path(name, "outputs.jsonl")
+        done = {r["i"] for r in store.read_jsonl(name, "outputs")} if path.exists() else set()
+        for i in range(n):
+            if i not in done:
+                clock.t += step
+                store.append_jsonl(name, "outputs", {"i": i})
+        store.save_json(name, "report", {"n": n})
+    return stage
+
+
+def _fake_model(monkeypatch):
+    from vibecheck import setup
+    monkeypatch.setattr(setup, "needs", lambda stage: (False, False))
+
+
+def test_rows_are_saved_to_the_volume_while_the_stage_runs(tmp_path, monkeypatch):
+    clock, seen = _Clock(), []
+    _fake_model(monkeypatch)
+    monkeypatch.setattr(runner, "run_stage", _rows_stage(clock, n=10, step=30))
+    out_file = tmp_path / "vol" / "dev-modal" / "h3" / "outputs.jsonl"
+
+    out = plan.remote_run("h3", DEV.encode("utf-8"), root=tmp_path / "vol", clock=clock,
+                          checkpoint=lambda: seen.append(len(out_file.read_bytes().splitlines())))
+
+    assert out["error"] is None
+    assert seen == [2, 4, 6, 8, 10]  # every 60 s, not after every row
+
+
+def test_a_failed_save_does_not_kill_the_run_and_is_tried_again(tmp_path, monkeypatch):
+    clock, tries = _Clock(), []
+    _fake_model(monkeypatch)
+    monkeypatch.setattr(runner, "run_stage", _rows_stage(clock, n=4, step=60))
+
+    def flaky():
+        tries.append(1)
+        if len(tries) == 1:
+            raise OSError("volume busy")
+
+    assert plan.remote_run("h3", DEV.encode("utf-8"), root=tmp_path / "vol", clock=clock, checkpoint=flaky)["error"] is None
+    assert len(tries) == 4
+
+
+def test_h3_stops_itself_before_the_time_limit_and_the_next_call_continues(tmp_path, monkeypatch):
+    clock, saves = _Clock(), []
+    _fake_model(monkeypatch)
+    monkeypatch.setattr(runner, "run_stage", _rows_stage(clock, n=100, step=100))
+    kw = {"root": tmp_path / "vol", "clock": clock, "checkpoint": lambda: saves.append(clock.t)}
+
+    first = plan.remote_run("h3", DEV.encode("utf-8"), **kw)
+
+    limit = plan.H3_TIMEOUT_DEFAULT - plan.STOP_MARGIN_S
+    assert first["error"].startswith("TimeUp") and limit <= clock.t < plan.H3_TIMEOUT_DEFAULT
+    assert saves[-1] == clock.t  # the last rows are saved before it stops
+    got = plan.finish_call("h3", first["zip"], dist=tmp_path / "dist", results=tmp_path / "results")
+    rows = (Path(got["dest"]) / "h3" / "outputs.jsonl").read_text(encoding="utf-8").splitlines()
+    assert 0 < len(rows) < 100
+
+    second = plan.remote_run("h3", DEV.encode("utf-8"), **kw)
+
+    assert second["error"] is None
+    got = plan.finish_call("h3", second["zip"], dist=tmp_path / "dist", results=tmp_path / "results")
+    rows = (Path(got["dest"]) / "h3" / "outputs.jsonl").read_text(encoding="utf-8").splitlines()
+    assert [json.loads(r)["i"] for r in rows] == list(range(100))  # nothing lost, nothing twice
+
+
+def test_only_the_resumable_stage_stops_itself(tmp_path, monkeypatch):
+    """data rewrites its files from the start, so stopping it early would only waste the call."""
+    clock = _Clock()
+    _fake_model(monkeypatch)
+    monkeypatch.setattr(runner, "run_stage", _rows_stage(clock, n=100, step=100))
+    assert plan.remote_run("data", DEV.encode("utf-8"), root=tmp_path / "vol", clock=clock)["error"] is None
+
+
+def test_the_modal_wrapper_hands_the_volume_commit_to_the_run():
+    src = (ROOT / "modal_app.py").read_text(encoding="utf-8")
+    assert "checkpoint=volume.commit" in src

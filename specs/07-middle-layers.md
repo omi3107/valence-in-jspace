@@ -97,7 +97,7 @@ Lead with the evidence; don't word it as "our tests failed to prove feeling". Do
 | Total, steps 1-2 | ≈ $4.20 | $4.80 (cap agreed: $5) |
 | Step 3 (optional) | ≈ $3.40 (5 versions × $0.68) + the split (not measured) | set after steps 1-2; outside the $5, needs its own OK |
 
-The researcher approves each call separately. The $29 cap still applies.
+The researcher approves each call separately. The $29 cap (per month) still applies. **Exception for step 3 (researcher, 2026-12-26):** if it is the last run left and its expected total is about $29, run it now instead of waiting for the next month, as long as its worst case stays within Modal's $30 limit.
 
 ## Order
 1. Lock this plan, the prompts and the code (tested on CPU with a tiny model) in a commit **before the main run**.

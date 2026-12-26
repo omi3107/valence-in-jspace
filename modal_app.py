@@ -8,7 +8,7 @@ One stage per call, from 08-code/:
 Each call runs the stage on Modal (download on CPU, the rest on the GPU from `[modal]` in the
 config), then copies the run folder back into `results/<run_id>/` with every sha256 checked and
 appends the call's cost to `results/modal_usage.jsonl`. Before a call it refuses
-to start if (spent so far) + (this call running to its timeout) > `plan.BUDGET_USD` ($29). `analysis` runs locally, never here.
+to start if (spent this month) + (this call running to its timeout) > `plan.BUDGET_USD` ($29). `analysis` runs locally, never here.
 All logic lives in `vibecheck.modal_plan` (tested on CPU without `modal`); these wrappers stay thin.
 The HF token comes only from the Modal secret `huggingface-secret` (HF_TOKEN env var).
 """
@@ -49,7 +49,7 @@ CPU_EXTRA = plan.RESOURCES["cpu"]
 
 def _run(stage: str, config_bytes: bytes) -> dict:
     try:
-        return plan.remote_run(stage, config_bytes)
+        return plan.remote_run(stage, config_bytes, checkpoint=volume.commit)
     finally:
         volume.commit()  # results (and HF cache) persist even when the stage fails
 
@@ -96,7 +96,7 @@ def main(stage: str, config: str = "configs/config.main.toml") -> None:
     results = HERE / "results"
     log = results / "modal_usage.jsonl"
     b = plan.budget_check(stage, SPECS, log)  # raises BudgetError before anything starts
-    print(f"budget: spent ${b['spent']:.2f}, this call at most ${b['worst_case']:.2f}, "
+    print(f"budget: spent this month ${b['spent']:.2f}, this call at most ${b['worst_case']:.2f}, "
           f"cap ${b['cap']:.2f} -> at least ${b['left_after_worst']:.2f} left")
     run_id = load_config(cfg_path)["run"]["run_id"]
     t0, error = time.time(), "local: call did not return"
@@ -107,7 +107,7 @@ def main(stage: str, config: str = "configs/config.main.toml") -> None:
         seconds = time.time() - t0
         row = plan.log_call(results, run_id=run_id, stage=stage, spec=SPECS[stage], seconds=seconds, error=error)
         print(f"{stage}: {seconds:.0f} s wall, cost at most ${row['usd']:.2f}; "
-              f"total spent ${plan.usd_spent(log):.2f} of cap ${plan.BUDGET_USD:.2f}")
+              f"spent this month ${plan.usd_spent(log, plan.this_month()):.2f} of cap ${plan.BUDGET_USD:.2f}")
     got = plan.finish_call(stage, out["zip"], dist=HERE / "dist", results=results)
     print(f"{got['n_files']} files, sha256 ok, in {got['dest']}")
     if out["error"]:

@@ -34,6 +34,7 @@ class Store:
         """`run_id` overrides the config's only to READ another run's files (e.g. the pre-freeze lens)."""
         self.config = config
         self.run_dir = Path(root) / (run_id or config["run"]["run_id"])
+        self.after_append = None  # called after every appended JSONL row (Modal: save progress, stop in time)
 
     # ---- run-folder lock -------------------------------------------------
     def _claim_run_dir(self) -> None:
@@ -129,6 +130,8 @@ class Store:
             f.write((json.dumps(row) + "\n").encode("utf-8"))
         if not self.path(stage, filename + ".meta.json").exists():
             self._write_meta(stage, filename)
+        if self.after_append is not None:
+            self.after_append()
 
     def read_jsonl(self, stage: str, name: str) -> list[dict]:
         text = self._existing(stage, f"{name}.jsonl").read_text(encoding="utf-8")

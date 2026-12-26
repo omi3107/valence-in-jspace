@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import json
 import tempfile
+import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 MODAL_STAGES: tuple[str, ...] = ("download", "pilot", "data", "h1", "h2", "h3")
@@ -28,13 +30,23 @@ GPU_USD_PER_S = {"A100-80GB": 0.000747}
 CPU_USD_PER_CORE_S = 0.0000131
 MEM_USD_PER_GIB_S = 0.00000222
 # Our own cap, below the $30 credit: margin for image builds, storage, and Modal's stop delay.
-BUDGET_USD = 29.0
+BUDGET_USD = 29.0  # per calendar month (UTC): the credit resets every month
 # (request, limit) per function kind. Modal bills max(request, use); the limit caps use, so
 # pricing at the limit is the worst case.
 RESOURCES = {
     "cpu": {"cpu": (4.0, 4), "memory": (8192, 8192)},
     "gpu": {"cpu": (4.0, 4), "memory": (32768, 65536)},
 }
+
+
+# ---- progress on the volume ----------------------------------------------------------------
+CHECKPOINT_EVERY_S = 60.0    # save appended rows to the volume at most this often
+STOP_MARGIN_S = 300.0        # a resumable stage stops itself this long before Modal would kill it
+RESUMABLE = frozenset({"h3"})  # skips rows already written; other stages start over
+
+
+class TimeUp(RuntimeError):
+    """Stopped just before the time limit. Rows are saved: run the same command again to continue."""
 
 
 class BudgetError(RuntimeError):
@@ -69,11 +81,34 @@ def one_stage(text: str) -> str:
     return stage
 
 
-def remote_run(stage: str, config_bytes: bytes, root: str | Path | None = None) -> dict:
+def _progress(stage: str, timeout_s: float, checkpoint, clock, started: float):
+    """The store's `after_append` hook: save rows regularly, stop a resumable stage in time."""
+    last = started
+
+    def after_append() -> None:
+        nonlocal last
+        now = clock()
+        stop = stage in RESUMABLE and now - started >= timeout_s - STOP_MARGIN_S
+        if checkpoint is not None and (stop or now - last >= CHECKPOINT_EVERY_S):
+            last = now
+            try:
+                checkpoint()
+            except Exception as exc:  # a failed save must not kill the run; the next one retries
+                print(f"checkpoint failed, will retry: {type(exc).__name__}: {exc}")
+        if stop:
+            raise TimeUp(f"{stage} stopped after {now - started:.0f} s, before its {timeout_s:.0f} s limit; "
+                         "rows are saved, run the same command again to continue")
+
+    return after_append
+
+
+def remote_run(stage: str, config_bytes: bytes, root: str | Path | None = None, checkpoint=None,
+               clock=time.monotonic) -> dict:
     """Run one stage exactly like the CLI does, then zip the run folder with its sha256 manifest.
 
     Returns {"zip": bytes, "error": None | "<Type>: <message>"}. A failing stage (e.g. a main pilot
-    check) still returns what it wrote, so its report reaches the researcher.
+    check) still returns what it wrote, so its report reaches the researcher. `checkpoint` (on Modal:
+    `volume.commit`) runs about every minute while rows are appended, so a killed call loses little.
     """
     import traceback
 
@@ -81,6 +116,7 @@ def remote_run(stage: str, config_bytes: bytes, root: str | Path | None = None) 
     from vibecheck.config import load_config
     from vibecheck.store import Store
 
+    started = clock()
     stage = one_stage(stage)
     with tempfile.TemporaryDirectory() as tmp:
         cfg_path = Path(tmp) / "config.toml"
@@ -88,6 +124,7 @@ def remote_run(stage: str, config_bytes: bytes, root: str | Path | None = None) 
         config = load_config(cfg_path)
         root = Path(root) if root is not None else Path(config.get("store", {}).get("root", "results"))
         store = Store(root, config)
+        store.after_append = _progress(stage, function_specs(config)[stage]["timeout"], checkpoint, clock, started)
         need_backend, need_lens = setup.needs(stage)
         backend = setup.build_backend(config) if need_backend else None
         lens = setup.build_lens(config, backend, store) if need_lens else None
@@ -165,8 +202,22 @@ def worst_case_usd(stage: str, specs: dict) -> float:
     return spec["timeout"] / 3600 * stage_rate(stage, spec["gpu"])
 
 
-def usd_spent(log: str | Path) -> float:
-    """Sum of logged call costs. Rows without a cost are priced at the worst rate of their kind."""
+def this_month() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m")
+
+
+def _in_month(row: dict, month: str | None) -> bool:
+    """Undated rows count in every month, a call across a month end in both: never too low."""
+    if month is None or "start_utc" not in row:
+        return True
+    start = datetime.fromisoformat(row["start_utc"]).astimezone(timezone.utc)
+    end = start + timedelta(seconds=row["seconds"])
+    return month in {start.strftime("%Y-%m"), end.strftime("%Y-%m")}
+
+
+def usd_spent(log: str | Path, month: str | None = None) -> float:
+    """Sum of logged call costs, in one calendar month ("YYYY-MM", UTC) or in total. Rows without a
+    cost are priced at the worst rate of their kind."""
     log = Path(log)
     if not log.exists():
         return 0.0
@@ -174,14 +225,17 @@ def usd_spent(log: str | Path) -> float:
     for line in log.read_text(encoding="utf-8").splitlines():
         if line.strip():
             r = json.loads(line)
+            if not _in_month(r, month):
+                continue
             total += r["usd"] if "usd" in r else r["seconds"] / 3600 * stage_rate(
                 "download" if not r.get("gpu") else "pilot", r.get("gpu") or GPU_DEFAULT)
     return total
 
 
-def budget_check(stage: str, specs: dict, log: str | Path, cap: float = BUDGET_USD) -> dict:
-    """Refuse a call unless (already spent) + (this call running to its timeout) stays within the cap."""
-    spent, worst = usd_spent(log), worst_case_usd(stage, specs)
+def budget_check(stage: str, specs: dict, log: str | Path, cap: float = BUDGET_USD,
+                 month: str | None = None) -> dict:
+    """Refuse a call unless (spent this month) + (this call running to its timeout) stays within the cap."""
+    spent, worst = usd_spent(log, month or this_month()), worst_case_usd(stage, specs)
     if spent + worst > cap:
         raise BudgetError(f"{stage}: spent ${spent:.2f} + worst case ${worst:.2f} (timeout "
                           f"{specs[stage]['timeout']} s) > cap ${cap:.2f}. Not started")
@@ -193,7 +247,9 @@ def log_call(results: str | Path, *, run_id: str, stage: str, spec: dict, second
     """Append one call (also a failed or timed-out one) to results/modal_usage.jsonl with its cost."""
     results = Path(results)
     results.mkdir(parents=True, exist_ok=True)
+    start = datetime.now(timezone.utc) - timedelta(seconds=seconds)
     row = {"run_id": run_id, "stage": stage, "gpu": spec["gpu"], "seconds": round(seconds, 1),
+           "start_utc": start.isoformat(timespec="seconds"),
            "usd": round(seconds / 3600 * stage_rate(stage, spec["gpu"]), 4), "error": error}
     with open(results / "modal_usage.jsonl", "a", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(row) + "\n")

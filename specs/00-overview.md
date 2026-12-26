@@ -122,7 +122,7 @@ Budget: **$30 Modal credit, never more** (researcher, 2026-12-09: no out-of-pock
 | 1. Modal usage limit (researcher sets it) | Usage & Billing → workspace **usage limit = $30**. It caps usage *before* credits, so with $30 credit nothing is billed out of pocket. Modal's hard outer cap |
 | 2. Hard per-function limits | GPU functions: 4 cores, 64 GiB RAM (limits); download: 4 cores, 8 GiB. Modal bills max(request, use), so these cap the hourly price |
 | 3. Price per hour at those limits | A100-80GB $2.69 + RAM $0.51 + CPU $0.19 = **$3.39/h** (download $0.25/h) |
-| 4. Entrypoint budget check | Before each call: spent so far + this call running to its **full timeout** must be ≤ **$29** (our cap; raised from $27 by the researcher, 2026-12-26; $1 margin for image builds, storage, Modal's stop delay). Else it refuses to start |
+| 4. Entrypoint budget check | Before each call: spent **this calendar month (UTC)** + this call running to its **full timeout** must be ≤ **$29** (our cap; raised from $27 by the researcher, 2026-12-26; $1 margin for image builds, storage, Modal's stop delay). Else it refuses to start |
 | 5. Every call logged | Wall time × the rate above → `results/modal_usage.jsonl`, also for timeouts and crashes (wall time includes queue and cold start, so it over-counts) |
 
 So $29 buys at most **~8.5 A100 hours** (not 10). If every stage ran to its timeout once: $20.6 (pilot, data, h1, h2 $3.39 each; h3 $6.78; download $0.25).
