@@ -1,6 +1,7 @@
 # 05 — H3: erase valence from the whiteboard, check SAY and ACT
 
 > **Status:** ready-for-agent · **Implements:** H3, §9 Steps 4–5, runs A–E, §10 controls (matched-norm random, non-J only, everywhere, self vs. other, evil persona, automatic task) · **Depends on:** 01, 02, 03, 04 · **Used by:** 06
+> **Lens (2026-12-27, [ADR 0001](../../docs/adr/0001-jpp-main-lens.md)):** u_J and u_nonJ (runs B, C-matching, D) come from the **J++** split. Plain J-lens is a comparison only and never picks layers. **Not yet implemented.**
 
 ## Goal
 Run every desk prompt and the sentiment task under five conditions (runs A–E) that differ **only inside the model**, after a fluency check. Record what the model **says** (1–10 rating) and **does** (which desk it picks).
@@ -59,6 +60,8 @@ erase(h) = h − Q (Qᵀ h − m)
 | E | orthonormalise(`[u_J, u_nonJ]`) | Span contains v: erases valence everywhere |
 
 D and E run at α = 1 only (keeps cost down; the dose question is about the J-part).
+
+**Open (2026-12-27):** ADR 0001 says version E uses the lens only to choose layers. E as written here (and coded) erases the 2-D span of u_J and u_nonJ, which also depends on the lens split; erasing v alone would not. Nothing changed yet; the researcher decides (tracker §5).
 
 **Run C@α, matched-norm random:** for each position, compute what run B@α would remove, `δ_α = α · u_J (u_Jᵀ h − m_J)`. Then
 ```

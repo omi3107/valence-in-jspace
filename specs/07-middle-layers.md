@@ -10,6 +10,8 @@ Why: the main run only covers late layers (band 54–57, erase 54–55), so "no 
 
 Decided with the researcher on 2026-12-25 (questions Q1–Q18).
 
+**Lens (researcher, 2026-12-27, [ADR 0001](../../docs/adr/0001-jpp-main-lens.md)):** J++ Lens is the main lens here too; plain J-lens runs on the same prompts, is only reported, and never picks layers. **Not yet implemented.**
+
 ## Step 1: find the layers (paid call 1)
 | Item | Rule |
 |---|---|
@@ -17,11 +19,11 @@ Decided with the researcher on 2026-12-25 (questions Q1–Q18).
 | Prompts | 60 feelings (30 good, 30 bad) + 60 two-step (hidden middle word) + the 40 old simple facts. Our own, labelled "our own", drafted by the agent, reviewed by the researcher |
 | Prompt rules | Target is one token on the 27B tokenizer, not in the prompt; for two-step also not the final answer |
 | Formats | Each prompt as plain text and as chat; groups and formats reported separately |
-| Score | recall@25 of the target, J-lens; plain logit lens next to it |
+| Score | recall@25 of the target, J++ Lens; plain J-lens and plain logit lens next to it |
 | Window | The 8 consecutive layers with the best mean of feelings and two-step recall, chat format. Never chosen by behaviour effect. Tie: the earlier window (agent's rule) |
 | Low lens fit | Best mean < 0.50: still go on, but all lens results are marked low-trust |
 | Valence direction | Built per layer as in H1. Must reach ≥ 0.80 accuracy on new situations at the picked layer nearest 2/3 of model depth (42; same rule as the main run, changed 2026-12-26 from "5th of the 8"); if not, **stop: no erase**, report it |
-| 0% gap at 49–51 | (1) exact rank of the target, not only top 25; (2) does the logit lens show the same gap? (3) are the lens matrices there unusual next to their neighbours? If none explains it: "still unexplained", plan a deeper check |
+| 0% gap at 49–51 (seen with plain J-lens, main-002) | (1) exact rank of the target, not only top 25; (2) does the logit lens show the same gap? (3) are the lens matrices there unusual next to their neighbours? If none explains it: "still unexplained", plan a deeper check |
 
 ## Step 2: erase (paid call 2, only after the researcher sees step 1)
 | Item | Rule |
@@ -43,7 +45,7 @@ Relayed from a side chat with the researcher, 2026-12-26. Same split as the main
 | Status | Exploratory whatever the score (planned after the pilot): can't change H1-H3. A strong result is a reason for a future pre-registered run on the middle layers |
 | D's control (main run too) | Fixed in advance: measure size ratio = mean erase size of D / mean erase size of the whole-signal erase, same positions and layers, on unedited runs (measure-only hook), before any edited behaviour run. Ratio 0.90-1.10: compare D with the random erases matched to the whole signal. Otherwise: 3 random erases matched to D, pooled. Report the ratio and the branch |
 
-**Role of the lens:** step 1 picks the layers; step 2 doesn't use it; step 3 depends on it.
+**Role of the lens (J++):** step 1 picks the layers; step 2 doesn't use it; step 3 depends on it.
 
 ## Decision rules
 Measures: `say_bad` and `avoid`, self condition; each read on its own. 97.5% bootstrap CIs, as in spec 06.
@@ -77,7 +79,7 @@ Decided with the researcher, 2026-12-25/26 (partly relayed from a side chat).
 
 - "At most a small change" is reported in those words and counts as "unclear" in this table (agent's reading of the strict main limit).
 - **No ranking:** never say middle or late "matters more". Erase sizes differ (main run at least 4 layers, middle 8) and a middle erase has more layers after it.
-- **Why the sizes differ:** the late region has no 8 workable layers (49-51 read at 0%; 58-63 are near the output, where an erase may only change word choice or break fluency). The middle keeps 8 so later layers can rebuild the signal less easily.
+- **Why the sizes differ:** the late region has no 8 workable layers (49-51 read at 0% with plain J-lens; 58-63 are near the output, where an erase may only change word choice or break fluency). The middle keeps 8 so later layers can rebuild the signal less easily.
 - **Who picks what:** the pilot re-run picks the main run's layers; step 1 here picks the middle 8. If the main pick lands in the middle, roles swap and the later check erases 54-57 (rule in tracker §5, not approved yet).
 - **Optional, labelled "one possible reading, not directly tested":** the middle may reflect valence used in reasoning, late layers may be more word-like. Support only with the two-step lens result and R²_J per region; the erase itself doesn't test this.
 

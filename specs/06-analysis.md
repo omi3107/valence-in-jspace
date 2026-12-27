@@ -139,3 +139,4 @@ Test the **rules** with synthetic outputs where the right answer is known.
 ## Further Notes
 - Thresholds marked in specs 03–05 (⚠️) feed these rules. They're fixed when the config is frozen.
 - Weighting (§13): final confidence = result × confidence in GWT × confidence that J-space is the right specification. The report states this; it doesn't compute a number for it.
+- **Lens (2026-12-27, [ADR 0001](../../docs/adr/0001-jpp-main-lens.md)):** the write-up must say that J++ is the main lens, that we switched after the first pilot (main-002, P4 failed with plain J-lens), and that "J-space" here means the space given by J++. Plain J-lens numbers are a comparison and don't feed any grade. Not yet implemented.

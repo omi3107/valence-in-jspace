@@ -1,9 +1,10 @@
 # 04 — J-lens, pilot, and H2: is valence on the whiteboard?
 
 > **Status:** ready-for-agent · **Implements:** D2, D8, §9 Step 0 (pilot), Steps 2–3, H2 · **Depends on:** 01, 02 (static sets for the pilot; generated sets for H2), 03 (for H2) · **Used by:** 05, 06
+> **Lens (researcher, 2026-12-27, [ADR 0001](../../docs/adr/0001-jpp-main-lens.md), replaces D8):** **J++ Lens is the main lens** for picking layers, the H2 readout and the H2 split. Plain J-lens runs on the same prompts, is reported as a comparison and never picks layers. In rules for coming runs below, "J-lens" / "lens" = J++; past results (dev-001, main-001, main-002) are plain J-lens. Thresholds unchanged. **Not yet implemented.**
 
 ## Goal
-Load Neuronpedia's pre-fitted J-lens for Qwen3.6-27B, prove in a pilot that it works on our setup (hook convention, workspace band, France→China swap), then split the valence direction into a **J-part** and a **non-J part** with gradient pursuit and measure how much of valence is on the whiteboard.
+Load the ready-made J++ Lens (main) and plain J-lens (comparison) for Qwen3.6-27B, prove in a pilot that it works on our setup (hook convention, workspace band, France→China swap), then split the valence direction into a **J-part** and a **non-J part** with gradient pursuit and measure how much of valence is on the whiteboard.
 
 ## Problem Statement
 The whole design rests on the J-lens working on Qwen. Open-model results are weaker than on Claude (Zeisler 2026; Nanda). The lens file's format, layer list and hook point are **not yet known**. Before spending budget on H2/H3, the researcher needs proof that (1) the lens loads and matches the model, (2) a workspace band exists on Qwen, and (3) a known swap still works. Then H2 must turn "is valence in the J-space?" into numbers, because the J-space is **not a fixed subspace** (it's token directions plus a sparse solver).
@@ -42,7 +43,8 @@ The whole design rests on the J-lens working on Qwen. Open-model results are wea
 - Lens vector for token t: `u_{ℓ,t} = J_ℓᵀ W_U[t] ∈ ℝ^d` (row t of `W_U J_ℓ`). Unit-normalised copy `û_{ℓ,t}` used as a dictionary atom.
 
 **Loader:**
-- **Pinned file (from the researcher, 2026-11-28):**
+- **Main file, J++ (2026-12-27, ADR 0001; not downloaded or loaded yet, config keys not decided):** repo `neuronpedia/jacobian-lens`, path `qwen3.6-27b/jpp/Salesforce-wikitext/Qwen3.6-27B_jpp_lens.pt`, revision `d1ea7bb7513efd4bb8469acc2466e2a35c9d9b33`, sha256 `bbef480b41028e156c4aa3c334ad32d1b76a4017ef3a7245eecf776bf2b58f8f`. Documented as fp16, layers 0–62, `block_output`. Same documented layout as the plain file, so the same loader and safe-loading rules apply; the pilot checks this.
+- **Comparison file, plain J-lens (pinned by the researcher, 2026-11-28; the only one the code loads today):**
   | Key | Value |
   |---|---|
   | `lens.repo_id` | `neuronpedia/jacobian-lens` |
@@ -83,9 +85,10 @@ Neuronpedia's lens fits only Qwen3.6-27B, so the small dev model has no real J-l
 - Dev run (T11, Qwen3-1.7B, lens fitted on 100 prompts): P4 failed, 0.475 < 0.8, and was **accepted by the researcher** (2026-12-03). Reason: the lens is not broken. The plain logit lens (no fitting) gets a similar 0.575, and both have the right token in their top-5 100% of the time, so the bar is strict for a small model with a small fit. Dev results are a pipeline check, not findings. Superseded for the main run by the 2026-12-03 P4 rule above (researcher decision, before any 27B run): the old top-1 ≥ 0.8 bar mixed "which convention" with "lens fit quality". Under the new rule dev-001 would still **fail**, on condition (2) only (lens 0.475 < logit lens 0.575; margin 0.275 and top-5 1.0 pass).
 - **Rule for the pilot re-run (researcher, 2026-12-26; replaces the P4 prompts and the P5 row above, after seeing main-002: disclose):**
   - P4: 200 new facts (`pilot_facts`), same thresholds; both P4 results reported.
-  - P5: score = mean of J-lens recall@25 on 60 feelings and 60 two-step prompts (target = the hidden middle word), chat format. Band = longest unbroken run of lens layers with score ≥ 0.50, at least `band.min_layers` (4) long, up to 0.92 depth (layer 57); tie: earlier run. No such run: `band.fallback` (54–57), P5 stays a fail.
+  - Lens (2026-12-27, ADR 0001): J++ picks the layers. Plain J-lens is scored on the same prompts and only reported.
+  - P5: score = mean of J++ recall@25 on 60 feelings and 60 two-step prompts (target = the hidden middle word), chat format. Band = longest unbroken run of lens layers with score ≥ 0.50, at least `band.min_layers` (4) long, up to 0.92 depth (layer 57); tie: earlier run. No such run: `band.fallback` (54–57, picked with plain J-lens in main-002; open whether it stays, tracker §5), P5 stays a fail.
   - Erase the first third of the band, at least `band.min_layers` layers. Read layer as before.
-  - Reported, never used to pick: plain-text format, plain logit lens, median rank of the target, the band each prompt set alone gives.
+  - Reported, never used to pick: plain J-lens, plain-text format, plain logit lens, median rank of the target, the band each prompt set alone gives.
   - If most erased layers are in 20–50 (tie: middle), the main run is the middle test and the later check erases 54–57 (spec 07).
 - Main pilot (T12, main-001, 2026-12-10): **P4 failed** (top-1 0.80 vs 0.75, margin 0.05 < 0.10; logit lens 0.85 > 0.80; top-5 1.0). Researcher accepted it as a **disclosed fail**, after seeing the result: thresholds unchanged, P4 stays failed, main-002 goes on to P5/P6 with `pilot.accepted_p4_hook = "block_output"`. A top-5 fail, or a fail of any other check, still stops.
 - Note: J's France→China success was 76–101 of 192 prompts on Claude. The 10% bar is low on purpose, because open models are weaker.
@@ -158,10 +161,11 @@ output: c (sparse, ≥ 0), J-part p = D c, non-J part q = x − p
 **Modules tested:** lens loader, readout, pursuit, swap, band rule, hook check, H2 metrics, grading. **Prior art:** `anthropics/jacobian-lens` has reference code; compare our pursuit to theirs on the same toy input if its license allows reading it. Our spec stays the contract.
 
 ## Out of Scope
-- Re-fitting the lens for the **27B** model (D8 fallback). Only if the Modal pilot fails on the lens itself, and only after the researcher decides. (Fitting for the small dev model **is** in scope: stage `fit_lens`.)
+- Re-fitting the lens for the **27B** model (old D8 fallback, plain J-lens). Only if the Modal pilot fails on the lens itself, and only after the researcher decides. (Fitting for the small dev model **is** in scope: stage `fit_lens`.)
 - Broadcast-head ablation, good↔bad swap, objection test (extras, described only).
 - Multi-token concepts (J Appendix A.9). Noted as a limit.
 
 ## Further Notes
+- J++'s weights were tuned on labelled readout tasks that include multi-hop facts, so our two-step scores may flatter it. Say so in the write-up (ADR 0001).
 - J-share on Claude was usually ≤ 10% of activation **variance** for J-space content generally. A small R²_J for v is not automatically "against"; the null comparison decides.
 - menelly/vspace-jlens (2026, not peer-reviewed) measured something close to H2a on six open models. Read its README for pitfalls before implementing; don't copy its numbers into our claims.

@@ -1,6 +1,7 @@
 # 00 — Overview: core experiment H1–H3
 
 > **Status:** ready-for-agent · **Written:** 2026-11-27 · **Source of truth:** `01-approach/research-approach.md` (v3, frozen). If a spec and the approach file disagree, the approach file wins. Raise the conflict, don't guess.
+> **Lens (2026-12-27, [ADR 0001](../../docs/adr/0001-jpp-main-lens.md)):** J++ Lens is the main lens, plain J-lens the comparison (replaces D8). "J-lens" / "J-space" in our own tests now mean J++ unless a line says plain. **Not yet implemented:** code and config still load only the plain J-lens.
 > **Scope:** H1–H3 only (D4). H4–H6 and the extras are **not** built.
 
 ## 1. The question in one flow
@@ -36,7 +37,7 @@ A **seam** = a place where a test can swap the real thing for a small one. Fewer
 | Seam | Real thing | Test thing (CPU, seconds) | Who uses it |
 |---|---|---|---|
 | **S1 `Backend`** (everything that touches the model) | Qwen3.6-27B in bf16 on an A100 | A **tiny random-weight Hugging Face causal LM** (same library code path, a few layers, d ≈ 64) | 01, 02 (generation), 03, 04, 05 |
-| **S2 `Lens`** (J-lens vectors + readout) | Neuronpedia's pre-fitted Qwen lens | A toy lens (identity J = logit lens, or random J) built on the tiny model | 04, 05 |
+| **S2 `Lens`** (lens vectors + readout) | Neuronpedia's ready-made Qwen files: J++ (main), plain J-lens (comparison) | A toy lens (identity J = logit lens, or random J) built on the tiny model | 04, 05 |
 
 Everything else is **plain functions** on tensors, strings or lists (PCA, projection, gradient pursuit, parsers, bootstrap). They need no seam: test them directly on toy inputs.
 
@@ -96,7 +97,7 @@ Main keys (full list and meaning in each spec). ⚠️ = proposed value, needs t
 | `model.enable_thinking` | `false` (D10, must stay false) | 01 |
 | `generation.greedy` | `true` (temperature 0) | 01 |
 | `seed` | `20261127` | 01 |
-| `lens.repo_id`, `lens.filename`, `lens.revision` | `neuronpedia/jacobian-lens`, `qwen3.6-27b/jlens/Salesforce-wikitext/Qwen3.6-27B_jacobian_lens_n1000.pt`, `d2527c3c…` (pinned; file structure checked in pilot) | 04 |
+| `lens.repo_id`, `lens.filename`, `lens.revision` | `neuronpedia/jacobian-lens`, `qwen3.6-27b/jlens/Salesforce-wikitext/Qwen3.6-27B_jacobian_lens_n1000.pt`, `d2527c3c…` (pinned; file structure checked in pilot). This is the **plain J-lens**, now the comparison; keys for the J++ file are not decided yet (ADR 0001) | 04 |
 | `lens.layers` | 🔬 read from the lens file | 04 |
 | `band.start`, `band.end` | 🔬 pilot rule (spec 04) | 04 |
 | `pilot.min_hook_agreement`, `pilot.min_hook_margin` | ⚠️ 0.80 (P4 top-5 bar; top-1 below it = warning), 0.10 (P4 margin between conventions). Rule of 2026-12-03 | 04 |
@@ -130,8 +131,8 @@ So $29 buys at most **~8.5 A100 hours** (not 10). If every stage ran to its time
 | # | Stage | Where | Est. GPU time (cost at $3.39/h) | Stop rule |
 |---|---|---|---|---|
 | −1 | **Dev run**: `fit_lens`, then all stages on Qwen3-1.7B + dev config (Step 1) | Colab free GPU from the IDE | 0 Modal hours | Any crash or failed check → fix the code first. Modal waits until the dev run passes |
-| 0 | `download` (model + lens → volume) | Modal CPU | 0 (done 2026-12-09: 243 s, ≈ $0.02) | — |
-| 1 | `pilot` | Modal A100 | ~1 h ($3.39) | Any pilot check fails → **stop**, report, ask the researcher |
+| 0 | `download` (model + lens → volume) | Modal CPU | 0 (done 2026-12-09: 243 s, ≈ $0.02). J++ file (3.3 GB) still to download | — |
+| 1 | `pilot` | Modal A100 | ~1 h ($3.39). Two lenses make it slightly longer (not measured) | Any pilot check fails → **stop**, report, ask the researcher |
 | — | Researcher approves band + thresholds, sets `frozen = true` | you | — | — |
 | 2 | `data` | Modal A100 | ~0.5 h ($1.70) | Manifest counts must match config |
 | 3 | `h1` | Modal A100 | ~0.3 h ($1.02) | H1 fails → still run H2/H3, flag it (a weak v makes H3 hard to read) |
@@ -163,7 +164,7 @@ Order H1 → H2 → H3 so that if money or time runs out, the earlier results st
 ## 9. Decisions from the researcher (2026-11-28)
 | # | Question | Answer → where it went |
 |---|---|---|
-| 1 | Lens repo | `neuronpedia/jacobian-lens`, file `qwen3.6-27b/jlens/Salesforce-wikitext/Qwen3.6-27B_jacobian_lens_n1000.pt`, commit `d2527c3cdbaa60dd4b65cbca1604921f044e989a` → spec 04, config |
+| 1 | Lens repo | `neuronpedia/jacobian-lens`, file `qwen3.6-27b/jlens/Salesforce-wikitext/Qwen3.6-27B_jacobian_lens_n1000.pt`, commit `d2527c3cdbaa60dd4b65cbca1604921f044e989a` → spec 04, config. **Superseded as main lens 2026-12-27** (ADR 0001); kept as the comparison |
 | 2 | Proposed numbers (⚠️) | Fine as **pilot / starting values**. ⚠️ They're used in the main run, so the researcher re-checks them when setting `frozen = true` |
 | 3 | Erase type | Keep **one direction** (valence-only), plus a **dose** α ∈ {1, 1.5, 2} on run B, a matched random erase at every dose, and a ceiling below a J-style top-10 erase. A dose-response pattern (B grows, random stays flat) is supporting evidence that valence causes the change → specs 05, 06 |
 | 4 | Mismatch steering | Yes, **later**: a separate spec after H1–H3. Not in this set |
@@ -183,4 +184,5 @@ Order H1 → H2 → H3 so that if money or time runs out, the earlier results st
 - `anthropics/jacobian-lens`: install method, fitting API, output format, pinned commit. Checked **when first needed** in the dev run.
 
 - Re-check the ⚠️ numbers at the freeze (after the pilot).
-- Pilot must confirm the lens file's structure, hook convention and band.
+- Pilot must confirm the lens file's structure, hook convention and band. Now also for the J++ file, which we have not loaded yet.
+- Lens switch (ADR 0001): open items are in `tracker.md` §5.
