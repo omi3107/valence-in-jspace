@@ -87,6 +87,9 @@ Neuronpedia's lens fits only Qwen3.6-27B, so the small dev model has no real J-l
   - P4: 200 new facts (`pilot_facts`), same thresholds; both P4 results reported.
   - Lens (2026-12-27, ADR 0001): J++ picks the layers. Plain J-lens is scored on the same prompts and only reported.
   - P5: score = mean of J++ recall@25 on 60 feelings and 60 two-step prompts (target = the hidden middle word), chat format. Band = longest unbroken run of lens layers with score ≥ 0.50, at least `band.min_layers` (4) long, up to 0.92 depth (layer 57); tie: earlier run. No such run: `band.fallback` (54–57, picked with plain J-lens in main-002; open whether it stays, tracker §5), P5 stays a fail.
+  - **Each group's own minimum (researcher, 2026-12-28, before any J++ result):** a layer also needs recall@25 ≥ `band.min_recall_each` (0.25; judgement, half the mean bar) on feelings **and** on two-step. A layer below it breaks the run. The rule stays even if no late layer passes: no run at all → backup 54–57.
+  - **How to report a used backup:** as a finding with its numbers, e.g. "no block of layers met our lens bar; the main test used the backup layers fixed in advance". Always state that the bar was not met (P5 stays `passed: false`), and mark lens results there (H2, B, D) **low-trust**. The whole-valence erase (E) uses no lens direction, so it keeps its normal trust.
+  - **Word filter (researcher, 2026-12-28):** tokens with no letter or digit are left out before ranking, the same for J++, plain J-lens and the logit lens (`word_filter.py`; J++ authors' rule; hides 5,890 of 248,077 tokens on the 27B tokenizer plus empty output rows, none of our targets). It can only raise recall, so it makes the 50% and 25% bars slightly easier: report unfiltered recall next to it. Used in P5, step 1 of spec 07 and H2b. **Not** used in P4 (compares with the model's own next token, which may be punctuation; agent's call) nor in the dose ceiling's reference erase (J-paper style; agent's call).
   - Erase the first third of the band, at least `band.min_layers` layers. Read layer as before.
   - Reported, never used to pick: plain J-lens, plain-text format, plain logit lens, median rank of the target, the band each prompt set alone gives.
   - If most erased layers are in 20–50 (tie: middle), the main run is the middle test and the later check erases 54–57 (spec 07).
@@ -118,6 +121,7 @@ output: c (sparse, ≥ 0), J-part p = D c, non-J part q = x − p
 
 ### H2b: per-prompt top-k ranks
 - Texts: emotional = `heldout_generated` + `heldout_ai_only`; baseline = `neutral`; control = `formal_pairs` (formal side).
+- Ranks are among words only (word filter of 2026-12-28, see the pilot rule above); unfiltered numbers are reported next to them, the grade uses the filtered ones. Changed after the pre-registration, before the freeze and any main result: disclose.
 - For each text and band layer: lens readout at every text position from token `h1.skip_tokens` on (template tokens excluded; same span rule as H1, so all groups are read alike); best rank of any single-token `valence_tokens` word over positions. **Hit** = best rank ≤ `h2.topk` (25).
 - **Valence lift** = hit rate (emotional) − hit rate (neutral). **Control lift** = hit rate of `control_tokens` on formal texts − on neutral texts.
 - Bootstrap CI for each lift, resampling each group's texts separately (the groups are different texts, so they can't be paired).

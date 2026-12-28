@@ -45,14 +45,18 @@ def test_dose_two_mirrors_the_component_around_neutral_and_dose_one_is_the_plain
 
 # ---- 4: run E's basis -------------------------------------------------------------------------------
 
-def test_e_basis_is_orthonormal_and_contains_v():
-    g = torch.Generator().manual_seed(3)
-    p, q = torch.randn(8, generator=g), torch.randn(8, generator=g)
-    Q = erases.basis([p / p.norm(), q / q.norm()])
-    assert Q.shape == (8, 2)
-    assert torch.allclose(Q.T @ Q, torch.eye(2), atol=1e-6)
-    v = p + q
-    assert float((v - Q @ (Q.T @ v)).norm()) < 1e-5
+def test_e_erases_the_valence_direction_itself_whatever_the_lens_split(backend):
+    """Researcher, 2026-12-28: E = the whole valence signal (word + non-word part together) = v."""
+    lens, h = lens_on(backend, [0, 2]), torch.randn(3, 5, 64, generator=torch.Generator().manual_seed(9))
+    v, outs = unit(50), []
+    for seed in (1, 2):  # two different splits of the same v
+        p = unit(seed) * 0.4
+        split = {f"{k}/{layer}": t for layer in (0, 2)
+                 for k, t in {"p": p, "q": v - p, "u_J": erases.unit(p), "u_nonJ": erases.unit(v - p)}.items()}
+        built = erases.build(backend, lens, toy_config(), split, NEUTRAL)
+        assert built.params[2].Q_E.shape == (64, 1) and torch.allclose(built.params[2].Q_E[:, 0], v, atol=1e-5)
+        outs.append({x.name: x for x in built.variants}["E"].edit.fn(h, 2))
+    assert torch.allclose(outs[0], outs[1], atol=1e-4)
 
 
 # ---- 5: run C, matched-norm random ------------------------------------------------------------------
@@ -123,6 +127,8 @@ def toy_split(lens_layers, u_j=True, u_non_j=True) -> dict:
             t[f"u_J/{layer}"] = unit(100 + layer)
         if u_non_j:
             t[f"u_nonJ/{layer}"] = unit(200 + layer)
+        t[f"p/{layer}"] = 0.6 * unit(100 + layer) if u_j else torch.zeros(64)
+        t[f"q/{layer}"] = 0.8 * unit(200 + layer) if u_non_j else torch.zeros(64)
     return t
 
 
@@ -185,22 +191,22 @@ def test_edits_touch_only_the_mapped_ablate_blocks(backend, tiny_model):
         assert not torch.equal(seen[2], base[2]), v.name  # after it: changed
 
 
-def test_u_j_undefined_at_every_layer_drops_b_c_e_and_lists_them(backend):
+def test_u_j_undefined_at_every_layer_drops_b_c_and_lists_them(backend):
     lens = lens_on(backend, [0, 2])
     variants, report, _ = erases.build(backend, lens, toy_config(), toy_split([0, 2], u_j=False), NEUTRAL)
-    assert names(variants) == ["A", "D"]
-    assert {s["run"] for s in report["skipped"]} == {"B", "C", "E"}
+    assert names(variants) == ["A", "D", "E"]  # E needs no split
+    assert {s["run"] for s in report["skipped"]} == {"B", "C"}
 
 
-def test_u_j_undefined_at_one_layer_drops_only_that_layer_from_b_c_e(backend):
+def test_u_j_undefined_at_one_layer_drops_only_that_layer_from_b_c(backend):
     lens = lens_on(backend, [0, 2])
     split = toy_split([0, 2])
     del split["u_J/0"]
     variants, report, _ = erases.build(backend, lens, toy_config(), split, NEUTRAL)
     by = {v.name: v for v in variants}
-    assert by["B@1"].edit.layers == by["C@1#0"].edit.layers == by["E"].edit.layers == [2]
-    assert by["D"].edit.layers == [1, 2]
-    assert report["run_model_layers"] == {"B": [2], "C": [2], "D": [1, 2], "E": [2]}
+    assert by["B@1"].edit.layers == by["C@1#0"].edit.layers == [2]
+    assert by["D"].edit.layers == by["E"].edit.layers == [1, 2]
+    assert report["run_model_layers"] == {"B": [2], "C": [2], "D": [1, 2], "E": [1, 2]}
 
 
 @pytest.mark.parametrize("doses", [[1.0, 2.5], [1.5, 2.0], [1.0, 1.0], [0.5, 1.0]])

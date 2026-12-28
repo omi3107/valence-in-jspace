@@ -113,8 +113,8 @@ class LayerParams:
     m_J: float | None
     u_nonJ: torch.Tensor | None
     m_nonJ: float | None
-    Q_E: torch.Tensor | None
-    m_E: torch.Tensor | None
+    Q_E: torch.Tensor  # [d, 1], the valence direction v
+    m_E: torch.Tensor
     r: torch.Tensor | None  # [n_random, d]
     m_r: torch.Tensor | None  # [n_random]
 
@@ -161,13 +161,14 @@ def _params(backend, lens, config, split, neutral_texts) -> dict[int, LayerParam
         u_J, u_nonJ = (split.get(f"{key}/{lens_layer}") for key in ("u_J", "u_nonJ"))
         u_J = None if u_J is None else u_J.float().cpu()
         u_nonJ = None if u_nonJ is None else u_nonJ.float().cpu()
-        Q_E = basis([u_J, u_nonJ]) if u_J is not None and u_nonJ is not None else None
+        # run E = the whole valence signal: v = p + q (word + non-word part together), whatever the split
+        Q_E = unit(split[f"p/{lens_layer}"].float().cpu() + split[f"q/{lens_layer}"].float().cpu())[:, None]
         r = random_directions(a, n_random, seed) if u_J is not None else None
         out[b] = LayerParams(
             model_layer, lens_layer,
             u_J, None if u_J is None else float((a @ u_J).mean()),
             u_nonJ, None if u_nonJ is None else float((a @ u_nonJ).mean()),
-            Q_E, None if Q_E is None else (a @ Q_E).mean(0),
+            Q_E, (a @ Q_E).mean(0),
             r, None if r is None else (a @ r.T).mean(0),
         )
     return out
@@ -176,7 +177,6 @@ def _params(backend, lens, config, split, neutral_texts) -> dict[int, LayerParam
 def _variants(params: dict[int, LayerParams], doses: list[float], n_random: int):
     has_J = [b for b, p in params.items() if p.u_J is not None]
     has_nonJ = [b for b, p in params.items() if p.u_nonJ is not None]
-    has_E = [b for b, p in params.items() if p.Q_E is not None]
 
     def b_edit(alpha):
         return Edit(has_J, lambda h, b: erase(h, params[b].u_J[:, None], torch.tensor([params[b].m_J]), alpha))
@@ -196,11 +196,8 @@ def _variants(params: dict[int, LayerParams], doses: list[float], n_random: int)
             has_nonJ, lambda h, b: erase(h, params[b].u_nonJ[:, None], torch.tensor([params[b].m_nonJ])))))
     else:
         skipped.append({"run": "D", "reason": "u_nonJ undefined at every ablate layer"})
-    if has_E:
-        variants.append(Variant("E", edit=Edit(has_E, lambda h, b: erase(h, params[b].Q_E, params[b].m_E))))
-    else:
-        skipped.append({"run": "E", "reason": "u_J or u_nonJ undefined at every ablate layer"})
-    return variants, skipped, {"B": has_J, "C": has_J, "D": has_nonJ, "E": has_E}
+    variants.append(Variant("E", edit=Edit(list(params), lambda h, b: erase(h, params[b].Q_E, params[b].m_E))))
+    return variants, skipped, {"B": has_J, "C": has_J, "D": has_nonJ, "E": list(params)}
 
 
 class Built(NamedTuple):
@@ -226,7 +223,7 @@ def build(backend, lens, config, split: dict, neutral_texts: list[str]) -> Built
             "m_J": p.m_J, "m_nonJ": p.m_nonJ,
             # review S4: ‖p‖ (J-part) and ‖q‖ (non-J part) of v at the lens layer this block uses
             "norm_p": _norm(split.get(f"p/{p.lens_layer}")), "norm_q": _norm(split.get(f"q/{p.lens_layer}")),
-            "m_E": None if p.m_E is None else p.m_E.tolist(),
+            "m_E": p.m_E.tolist(),
             "m_random": None if p.m_r is None else p.m_r.tolist(),
         }
         for b, p in params.items()
@@ -260,8 +257,7 @@ def measure_ceiling(backend, lens, params: dict[int, LayerParams], prompts: list
                     gap.append((x @ p.u_J - p.m_J).abs())
                 if p.u_nonJ is not None:
                     gap_d.append((x @ p.u_nonJ - p.m_nonJ).abs())
-                if p.Q_E is not None:
-                    gap_e.append((x @ p.Q_E - p.m_E).norm(dim=-1))
+                gap_e.append((x @ p.Q_E - p.m_E).norm(dim=-1))
 
     def mean(parts):
         return float(torch.cat(parts).mean()) if parts else None

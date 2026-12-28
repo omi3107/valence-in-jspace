@@ -31,6 +31,7 @@ MOTOR_DEPTH = 0.92  # J's ~L92-of-100 "motor" boundary (spec 04, P5); a definiti
 
 
 MIN_LAYERS = 4        # default of band.min_layers: shortest band, and fewest layers to erase
+MIN_RECALL_EACH = 0.25  # default of band.min_recall_each: each prompt group's own minimum
 MIDDLE = (20, 50)     # search window of the middle-layer check (spec 07)
 
 
@@ -52,6 +53,17 @@ def band(recall: dict[int, float | None], n_layers: int, min_recall: float, min_
         raise CheckFailed(f"no unbroken run of at least {min_layers} lens layers with recall@25 >= {min_recall} "
                           f"up to layer {int(limit)} (longest: {len(best)})")
     return best[0], best[-1]
+
+
+def layer_scores(recall: dict[str, dict[int, float | None]], min_each: float):
+    """(score, gated) per layer from {group: {layer: recall}}: score = mean over the groups; gated = the same,
+    but None where any group is below min_each (2026-12-28: a layer can't pass on one group alone)."""
+    score, gated = {}, {}
+    for layer in next(iter(recall.values())):
+        values = [by_layer[layer] for by_layer in recall.values()]
+        score[layer] = None if None in values else sum(values) / len(values)
+        gated[layer] = None if score[layer] is None or min(values) < min_each else score[layer]
+    return score, gated
 
 
 def band_lens_layers(start: int, end: int, lens_layers: list[int]) -> list[int]:

@@ -57,11 +57,11 @@ erase(h) = h − Q (Qᵀ h − m)
 | B@α | `[u_J]`, dose α ∈ `h3.doses` = {1, 1.5, 2} | J-part of valence (spec 04). B@1 is the main run B |
 | C@α | matched-norm random (below), matched to B@α | `h3.n_random_dirs` ⚠️ 3 directions per dose, results pooled. C@1 is the main run C |
 | D | `[u_nonJ]` | Non-J part only |
-| E | orthonormalise(`[u_J, u_nonJ]`) | Span contains v: erases valence everywhere |
+| E | `[v]`, v = unit(p + q) | The whole valence signal: word part and non-word part together (researcher, 2026-12-28). Same erase as MV in spec 07 |
 
 D and E run at α = 1 only (keeps cost down; the dose question is about the J-part).
 
-**Open (2026-12-27):** ADR 0001 says version E uses the lens only to choose layers. E as written here (and coded) erases the 2-D span of u_J and u_nonJ, which also depends on the lens split; erasing v alone would not. Nothing changed yet; the researcher decides (tracker §5).
+**Settled (researcher, 2026-12-28):** E means "the whole valence signal (word + non-word)" in the late and in the middle test, so both erase the same thing: the valence direction v. Until today E was coded as the 2-D span of u_J and u_nonJ, which also erases a direction that depends on the lens split. Changed before the freeze and any main result; code and tests done.
 
 **Run C@α, matched-norm random:** for each position, compute what run B@α would remove, `δ_α = α · u_J (u_Jᵀ h − m_J)`. Then
 ```
@@ -69,7 +69,7 @@ C_α(h) = h − ||δ_α|| · sign(rᵀh − m_r) · r
 ```
 with `r` a random unit direction per layer, `r = unit(a_i − a_j)` for a random pair of neutral activations (same kind as the H2 null), seeded from config. The same 3 random directions are used at every dose. Same size of change as B@α at every position, in a direction that has nothing to do with valence.
 
-- If spec 04 flagged u_J undefined at a layer → B, C and E use only the other layers; if undefined at **all** ablate layers → B and C are skipped and reported. Same for u_nonJ with D and E.
+- If spec 04 flagged u_J undefined at a layer → B and C use only the other layers; if undefined at **all** ablate layers → B and C are skipped and reported. Same for u_nonJ with D. E needs no split, so it always runs.
 
 ### Dose ceiling (pre-registered)
 Our strongest erase must change the activations **less** than a J-paper-style erase.
@@ -121,7 +121,7 @@ Total per run variant: 540 desk + 100 sentiment + 20 fluency prompts. Variants: 
 1. Erase, toy 4-D: after `erase`, `Qᵀh = m` (tolerance 1e-6), and the part of h orthogonal to Q is unchanged.
 2. Erase with m = 0 and r = 1 equals plain projection: result ⟂ u.
 3. Erase is idempotent: erasing twice equals erasing once.
-4. Run E's basis is orthonormal and its span contains v (‖v − QQᵀv‖ < 1e-6 when v = p + q).
+4. Run E erases v = unit(p + q) and gives the same result for two different splits of the same v.
 5. Run C: at every toy position, ‖C(h) − h‖ equals ‖B(h) − h‖ (tolerance 1e-5), and the change is along r.
 6. Run C directions are reproducible from the seed and differ across `random_dir` 0–2.
 7. Edits are applied only at `band.ablate_layers` (tiny model: other layers' outputs match the baseline up to the first edited layer).

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import torch
 
-from vibecheck import hooks, pilot
+from vibecheck import hooks, pilot, word_filter
 from vibecheck.activations import BATCH
 from vibecheck.backend import Edit, ThinkingLeak
 from vibecheck.datasets.static_sets import load_static
@@ -45,6 +45,7 @@ class _Checks:
         self.accepted_p4_hook: str | None = config["pilot"].get("accepted_p4_hook")
         self.thresholds = {"band.min_recall": config["band"]["min_recall"],
                            "band.min_layers": config["band"].get("min_layers", pilot.MIN_LAYERS),
+                           "band.min_recall_each": config["band"].get("min_recall_each", pilot.MIN_RECALL_EACH),
                            "band.fallback": config["band"].get("fallback"),
                            "pilot.min_hook_agreement": config["pilot"]["min_hook_agreement"],
                            "pilot.min_hook_margin": config["pilot"]["min_hook_margin"],
@@ -210,26 +211,33 @@ def _single_token(tokenizer, prompt: str, word: str) -> int | None:
     return ids[0] if len(ids) == 1 else None
 
 
-def _lens_fit(backend, lens, rows, ids: torch.Tensor, hook: str, fmt: str) -> dict[str, dict[int, float | None]]:
-    """Per lens layer: recall@25 of the target for the J-lens and the plain logit lens, and the J-lens median rank."""
+def _lens_fit(backend, lens, rows, ids: torch.Tensor, hook: str, fmt: str, mask: torch.Tensor) -> dict[str, dict[int, float | None]]:
+    """Per lens layer: recall@25 of the target for the lens and the plain logit lens, and the lens median
+    rank, all ranked among words only (`mask` = hidden tokens); `*_unfiltered` = recall over every token."""
     h = _reads(backend, lens, rows, fmt)
-    out: dict[str, dict[int, float | None]] = {"jlens": {}, "logit_lens": {}, "median_rank": {}}
+    out: dict[str, dict[int, float | None]] = {
+        "jlens": {}, "logit_lens": {}, "median_rank": {}, "jlens_unfiltered": {}, "logit_lens_unfiltered": {}}
     for layer in lens.layers:
         x = _at(h, layer, hook)
         if x is None:
             for values in out.values():
                 values[layer] = None
             continue
-        logits = lens.readout(x, layer)
-        out["jlens"][layer] = pilot.recall_at_k(logits, ids, TOPK)
-        out["median_rank"][layer] = pilot.median_rank(logits, ids)
-        out["logit_lens"][layer] = pilot.recall_at_k(backend.final_norm(x) @ backend.unembedding().T, ids, TOPK)
+        for name, raw in (("jlens", lens.readout(x, layer)),
+                          ("logit_lens", backend.final_norm(x) @ backend.unembedding().T)):
+            logits = word_filter.words_only(raw, mask)
+            out[name][layer] = pilot.recall_at_k(logits, ids, TOPK)
+            out[f"{name}_unfiltered"][layer] = pilot.recall_at_k(raw, ids, TOPK)
+            if name == "jlens":
+                out["median_rank"][layer] = pilot.median_rank(logits, ids)
     return out
 
 
 def _p5_band(backend, lens, sets: dict[str, list[dict]], hook: str, c: _Checks) -> tuple[int, int] | None:
-    """Pick the band by lens fit: score = mean over BAND_SETS of J-lens recall@25, chat format."""
-    fields: dict = {"hook": hook, "k": TOPK, "sets": {}}
+    """Pick the band by lens fit: score = mean over BAND_SETS of lens recall@25 among words, chat format;
+    each set must also reach band.min_recall_each."""
+    mask = word_filter.non_word_mask(backend.tokenizer, backend.unembedding().shape[0])
+    fields: dict = {"hook": hook, "k": TOPK, "n_filtered_tokens": int(mask.sum()), "sets": {}}
     fit: dict[str, dict] = {}
     for name, rows in sets.items():
         targets = [_single_token(backend.tokenizer, r["prompt"], r["target"]) for r in rows]
@@ -238,7 +246,8 @@ def _p5_band(backend, lens, sets: dict[str, list[dict]], hook: str, c: _Checks) 
         fields["sets"][name] = {"n_used": len(used), "n_multi_token_dropped": len(dropped), "multi_token_targets": dropped}
         if used:
             ids = torch.tensor([t for t in targets if t is not None])
-            fit[name] = {fmt: _lens_fit(backend, lens, used, ids, hook, fmt) for fmt in ("chat", "plain")}
+            word_filter.require_visible(ids, mask)
+            fit[name] = {fmt: _lens_fit(backend, lens, used, ids, hook, fmt, mask) for fmt in ("chat", "plain")}
     empty = [name for name in sets if name not in fit]
     if empty:
         c.record("P5", "workspace_band", False, reason=f"no single-token targets in {empty}", **fields)
@@ -246,11 +255,11 @@ def _p5_band(backend, lens, sets: dict[str, list[dict]], hook: str, c: _Checks) 
     for name, by_fmt in fit.items():
         fields["sets"][name] |= {fmt: {m: {str(k): v for k, v in values.items()} for m, values in by.items()}
                                  for fmt, by in by_fmt.items()}
-    score: dict[int, float | None] = {}
-    for layer in lens.layers:
-        values = [fit[name]["chat"]["jlens"][layer] for name in sets]
-        score[layer] = None if None in values else sum(values) / len(values)
+    min_each = c.thresholds["band.min_recall_each"]
+    score, gated = pilot.layer_scores({name: fit[name]["chat"]["jlens"] for name in sets}, min_each)
     fields["score"] = {str(k): v for k, v in score.items()}
+    fields["min_each"] = min_each
+    fields["below_min_each"] = [k for k in score if score[k] is not None and gated[k] is None]
     if hook == "block_input" and 0 in score:
         fields["note"] = "layer 0 skipped: block_input has no previous block"
 
@@ -267,7 +276,7 @@ def _p5_band(backend, lens, sets: dict[str, list[dict]], hook: str, c: _Checks) 
             fields["band_per_set"][name] = None
     passed = True
     try:
-        start, end = pick(score)
+        start, end = pick(gated)
     except pilot.CheckFailed as e:
         fallback = c.thresholds["band.fallback"]
         if fallback is None or not set(range(fallback[0], fallback[1] + 1)) <= set(lens.layers):

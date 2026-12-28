@@ -14,29 +14,32 @@ from __future__ import annotations
 import numpy as np
 import torch
 
-from vibecheck import h1, h2, hooks
+from vibecheck import h1, h2, hooks, word_filter
 from vibecheck.activations import text_residuals
 from vibecheck.config import require_frozen
 from vibecheck.datasets.manifest import load_set
 from vibecheck.vectors import unit_rows
 
 
-def _read(backend, lens, texts, layers, blocks, skip, word_ids):
+def _read(backend, lens, texts, layers, blocks, skip, word_ids, mask):
     """Each text as one user message, its own tokens from `skip` on (h1 span rule).
 
-    Returns span-mean activations [n, L, d] (cpu), best ranks {set: [[rank per layer] per text]},
+    Returns span-mean activations [n, L, d] (cpu), best ranks {set: [[rank per layer] per text]}
+    among words (`mask` = hidden tokens) and, as `<set>_unfiltered`, among all tokens,
     span lengths (tokens read) and the count of texts shorter than `skip`.
     """
     read_blocks = sorted(set(blocks.values()))
-    acts, ranks, lengths, n_short = [], {k: [] for k in word_ids}, [], 0
+    acts, ranks, lengths, n_short = [], {f"{k}{tail}": [] for k in word_ids for tail in ("", "_unfiltered")}, [], 0
     rows = [read_blocks.index(blocks[layer]) for layer in layers]
     for h, s in text_residuals(backend, texts, read_blocks, skip):
         n_short += s.short
         acts.append(h1.span_mean(h, s)[rows].cpu())
         per_layer = [h[row, s.start : s.end] for row in rows]  # [T', d] each
         logits = [lens.readout(x, layer) for x, layer in zip(per_layer, layers, strict=True)]
+        words = [word_filter.words_only(lg, mask) for lg in logits]
         for name, ids in word_ids.items():
-            ranks[name].append([h2.best_rank(lg, (0, lg.shape[0]), ids) for lg in logits])
+            for key, tables in ((name, words), (f"{name}_unfiltered", logits)):
+                ranks[key].append([h2.best_rank(lg, (0, lg.shape[0]), ids) for lg in tables])
         lengths.append(s.end - s.start)
     return torch.stack(acts), ranks, lengths, n_short
 
@@ -76,6 +79,8 @@ def run(backend, lens, config, store) -> None:
     val_ids, val_skipped = h2.single_token_ids(tok, valence_words)
     ctrl_ids, ctrl_skipped = h2.single_token_ids(tok, control_words)
     word_ids = {"valence": val_ids, "control": ctrl_ids}
+    mask = word_filter.non_word_mask(tok, backend.unembedding().shape[0])
+    word_filter.require_visible(val_ids + ctrl_ids, mask)
     warnings = []
     if not val_ids:
         warnings.append("no valence word has a single-token form: H2b valence hits are all 0")
@@ -84,7 +89,7 @@ def run(backend, lens, config, store) -> None:
 
     groups = {"emotional": [r["text"] for r in emotional], "neutral": [r["text"] for r in neutral],
               "formal": [r["formal"] for r in formal]}
-    reads = {g: _read(backend, lens, texts, layers, blocks, skip, word_ids) for g, texts in groups.items()}
+    reads = {g: _read(backend, lens, texts, layers, blocks, skip, word_ids, mask) for g, texts in groups.items()}
     n_short = {g: reads[g][3] for g in groups}
     if any(n_short.values()):
         warnings.append(f"texts shorter than skip_tokens = {skip} (all their tokens used): {n_short}")
@@ -110,10 +115,10 @@ def run(backend, lens, config, store) -> None:
             "valence": _split_info(v, tok, val_ids),
             "control": _split_info(c, tok, val_ids),
             "null": {"r2": null_r2, "p95": float(np.percentile(null_r2, 95)), "seed": seed},
-            "h2b": {"valence": _lift(reads["emotional"][1]["valence"], reads["neutral"][1]["valence"], j,
-                                     cfg["topk"], n_boot, seed, ("emotional", "neutral")),
-                    "control": _lift(reads["formal"][1]["control"], reads["neutral"][1]["control"], j,
-                                     cfg["topk"], n_boot, seed, ("formal", "neutral"))},
+            "h2b": {f"{name}{tail}": _lift(reads[group][1][f"{name}{tail}"], reads["neutral"][1][f"{name}{tail}"], j,
+                                           cfg["topk"], n_boot, seed, (group, "neutral"))
+                    for name, group in (("valence", "emotional"), ("control", "formal"))
+                    for tail in ("", "_unfiltered")},  # graded on the filtered numbers
         }
 
     at = per_layer[str(read)]
@@ -129,6 +134,7 @@ def run(backend, lens, config, store) -> None:
     store.save_tensors("h2", "split", tensors)
     store.save_json("h2", "report", {
         "band_layers": layers,
+        "n_filtered_tokens": int(mask.sum()),
         "read_layer": read,
         "hook": hook,
         "skip_tokens": skip,

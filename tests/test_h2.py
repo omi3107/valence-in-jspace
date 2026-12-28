@@ -272,3 +272,13 @@ def test_stage_writes_a_schema_valid_report(h2_run):
     assert g["layer"] == 2 and g["grade"] in {"strong", "partial", "against"}
     assert set(g) >= {"a", "b", "null_p95", "r2_valence", "r2_control", "lift", "ci95"}
 
+
+
+def test_h2b_ranks_words_only_and_also_reports_the_unfiltered_numbers(h2_run):
+    report = h2_run[1].load_json("h2", "report")
+    assert report["n_filtered_tokens"] > 0
+    for at in report["layers"].values():
+        for concept in ("valence", "control"):
+            filtered, raw = at["h2b"][concept], at["h2b"][f"{concept}_unfiltered"]
+            for key in (k for k in filtered if k.startswith("hit_rate")):
+                assert filtered[key] >= raw[key]

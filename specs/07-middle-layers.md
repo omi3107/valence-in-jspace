@@ -19,7 +19,7 @@ Decided with the researcher on 2026-12-25 (questions Q1–Q18).
 | Prompts | 60 feelings (30 good, 30 bad) + 60 two-step (hidden middle word) + the 40 old simple facts. Our own, labelled "our own", drafted by the agent, reviewed by the researcher |
 | Prompt rules | Target is one token on the 27B tokenizer, not in the prompt; for two-step also not the final answer |
 | Formats | Each prompt as plain text and as chat; groups and formats reported separately |
-| Score | recall@25 of the target, J++ Lens; plain J-lens and plain logit lens next to it |
+| Score | recall@25 of the target among words only (word filter, spec 04), J++ Lens; plain J-lens and plain logit lens next to it. Unfiltered recall is reported too |
 | Window | The 8 consecutive layers with the best mean of feelings and two-step recall, chat format. Never chosen by behaviour effect. Tie: the earlier window (agent's rule) |
 | Low lens fit | Best mean < 0.50: still go on, but all lens results are marked low-trust |
 | Valence direction | Built per layer as in H1. Must reach ≥ 0.80 accuracy on new situations at the picked layer nearest 2/3 of model depth (42; same rule as the main run, changed 2026-12-26 from "5th of the 8"); if not, **stop: no erase**, report it |
@@ -28,7 +28,7 @@ Decided with the researcher on 2026-12-25 (questions Q1–Q18).
 ## Step 2: erase (paid call 2, only after the researcher sees step 1)
 | Item | Rule |
 |---|---|
-| Versions | M0 no change · MV whole valence direction v set to its neutral mean · MR × 3 random directions, same size as MV at every position |
+| Versions | M0 no change · MV whole valence signal (word + non-word: direction v) set to its neutral mean, the same erase as version E · MR × 3 random directions, same size as MV at every position |
 | Where | All 8 chosen layers, every position |
 | Tasks | Same as spec 05: desk SAY/ACT (self, other, evil), sentiment, fluency |
 | Fluency gate | Same as spec 05 (≤ 1.0 nats/token drop); MV or MR fails: stop and report |

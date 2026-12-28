@@ -252,6 +252,7 @@ enable_thinking = false
 [band]
 min_recall = {min_recall}
 min_layers = 1
+min_recall_each = 0.0
 
 [pilot]
 min_hook_agreement = 0.8
@@ -516,7 +517,7 @@ def test_p5_score_is_the_mean_of_both_sets_in_chat_format_with_everything_else_r
         assert score == pytest.approx((f["chat"]["jlens"][layer] + t["chat"]["jlens"][layer]) / 2)
     for s in (f, t):
         for fmt in ("chat", "plain"):
-            assert set(s[fmt]) == {"jlens", "logit_lens", "median_rank"}
+            assert set(s[fmt]) == {"jlens", "logit_lens", "median_rank", "jlens_unfiltered", "logit_lens_unfiltered"}
             assert s[fmt]["jlens"] == s[fmt]["logit_lens"]  # identity lens = logit lens
     assert set(p5["band_per_set"]) == {"feelings", "two_step"}  # reported, never used to pick
 
@@ -567,3 +568,37 @@ def test_pilot_prompt_sets_follow_their_rules():
     for r in two:  # the hidden word is never the answer
         assert r["target"].lower() not in r["answer"].lower() and r["answer"].lower() not in r["prompt"].lower()
     assert len({r["target"] for r in two}) == 60
+
+
+# ---- the 25% rule and the word filter (researcher, 2026-12-28) -------------------
+def test_layer_score_needs_the_mean_bar_and_each_group_at_its_own_minimum():
+    fit = {"feelings": {1: 1.0, 2: 1.0, 3: 0.6, 4: None}, "two_step": {1: 0.0, 2: 0.25, 3: 0.4, 4: 0.9}}
+    score, gated = pilot.layer_scores(fit, min_each=0.25)
+    assert score == {1: 0.5, 2: 0.625, 3: 0.5, 4: None}
+    assert gated == {1: None, 2: 0.625, 3: 0.5, 4: None}  # layer 1 passes the mean only
+
+
+def test_p5_reports_layers_that_miss_the_minimum_and_both_filtered_and_unfiltered_recall(backend, tmp_path, toy_sets):
+    cfg, store = _setup(tmp_path, min_recall=0.0)
+    p5 = _run(backend, cfg, store)["checks"]["P5"]
+    assert p5["min_each"] == 0.0 and isinstance(p5["below_min_each"], list)
+    assert p5["n_filtered_tokens"] > 0
+    chat = p5["sets"]["two_step"]["chat"]
+    for layer, value in chat["jlens"].items():
+        assert value >= chat["jlens_unfiltered"][layer]  # hiding other tokens can only help a real word
+        assert chat["logit_lens"][layer] >= chat["logit_lens_unfiltered"][layer]
+
+
+def test_the_minimum_per_group_is_25_percent_unless_the_config_says_otherwise():
+    assert pilot.MIN_RECALL_EACH == 0.25
+
+
+def test_config_refuses_a_minimum_per_group_outside_zero_to_one(tmp_path):
+    from vibecheck.config import ConfigError, load_config
+
+    _setup(tmp_path)
+    text = (tmp_path / "config.toml").read_text(encoding="utf-8")
+    path = tmp_path / "bad.toml"
+    path.write_bytes(text.replace("min_recall_each = 0.0", "min_recall_each = 25").encode())
+    with pytest.raises(ConfigError, match="band.min_recall_each"):
+        load_config(path)
