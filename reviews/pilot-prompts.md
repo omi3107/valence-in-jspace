@@ -4,7 +4,7 @@
 
 - **Bold word** = the one looked-for word that decides a hit. The other words are only reported next to it.
 - In chat format the model sees "Complete this sentence: ..." and its reply is started with the same sentence. The lens reads at the last word of that reply.
-- Two-step: the bold word must also rank above the other 9 bold words of its kind (its rivals).
+- Two-step: at most one of the other 9 bold words of its kind (its rivals) may rank above the bold word.
 - Rules: the bold word is one token on the 27B tokenizer, isn't in its prompt, and isn't a labelled word in the J++ authors' files.
 
 ## 1a. Feelings, bad (30)

@@ -141,16 +141,27 @@ def recall_at_k(logits: torch.Tensor, targets: torch.Tensor, k: int) -> float:
     return float((top == targets.cpu()[:, None]).any(-1).float().mean())
 
 
-def hits(logits: torch.Tensor, targets: torch.Tensor, k: int, rivals: list[list[int]] | None = None) -> torch.Tensor:
-    """[n] bool: the target is among the k largest logits AND strictly above each of its rivals, the words of
-    the same kind (researcher, 2026-12-28): "some country word is likely" lifts all of them alike, so only
-    the right one on top shows that the hidden step was worked out. logits [n, V], targets [n]."""
+MAX_RIVALS_ABOVE = 1  # P5: rivals that may outrank the hidden word: one close relative (wolf/dog, wrist/hand)
+
+
+def hits(logits: torch.Tensor, targets: torch.Tensor, k: int, rivals: list[list[int]] | None = None,
+         max_above: int = MAX_RIVALS_ABOVE) -> torch.Tensor:
+    """[n] bool: the target is among the k largest logits AND at most `max_above` of its rivals, the words of
+    the same kind, rank as high or higher (researcher, 2026-12-28): "some country word is likely" lifts all
+    of them alike, so the right one near their top shows that the hidden step was worked out.
+    logits [n, V], targets [n]."""
     hit = (logits.topk(k, dim=-1).indices == targets.to(logits.device)[:, None]).any(-1).cpu()
     if rivals is not None:
         for i, others in enumerate(rivals):
             if others:
-                hit[i] &= bool(logits[i, targets[i]] > logits[i, others].max())
+                hit[i] &= int((logits[i, others] >= logits[i, targets[i]]).sum()) <= max_above
     return hit
+
+
+def wrong_word_rate(logits: torch.Tensor, k: int, wrong: list[list[int]]) -> float:
+    """How easy the test is: mean over rows of the share of that row's wrong words among the k largest logits."""
+    top = logits.topk(k, dim=-1).indices.tolist()
+    return sum(len(set(w) & set(best)) / len(w) for w, best in zip(wrong, top, strict=True)) / len(wrong)
 
 
 def ranks(logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:

@@ -236,6 +236,15 @@ def _rivals(rows, ids: list[int]) -> list[list[int]] | None:
             for r, own in zip(rows, ids, strict=True)]
 
 
+def _wrong_words(rows, ids: list[int], rivals) -> list[list[int]]:
+    """Per row, words that would be wrong there: its rivals; for feelings the looked-for words of the other side."""
+    if rivals is not None:
+        return rivals
+    side = [r.get("valence") for r in rows]
+    return [sorted({t for t, s in zip(ids, side, strict=True) if t != own and (mine is None or s != mine)})
+            for own, mine in zip(ids, side, strict=True)]
+
+
 def _own_answers(backend, rows) -> list[str]:
     """How the unedited model itself goes on after each chat prompt."""
     prompts = _band_prompts(backend, rows)
@@ -245,18 +254,21 @@ def _own_answers(backend, rows) -> list[str]:
 
 def _lens_fit(backend, lens, rows, ids: torch.Tensor, rivals, hook: str, fmt: str, mask: torch.Tensor):
     """(by_layer, hit, rank). by_layer, per lens layer: recall@25 of the target for the lens and the plain logit
-    lens, and the lens median rank, all ranked among words only (`mask` = hidden tokens). A hit must also beat
-    the target's rivals; `*_no_rivals` = top-25 alone, `*_unfiltered` = ranked over every token,
-    `jlens_any_listed` = top-25 alone for the target or any listed synonym.
+    lens, and the lens median rank, all ranked among words only (`mask` = hidden tokens). A hit may have at most
+    one rival above it; `*_beats_all_rivals` = none, `*_no_rivals` = top-25 alone, `*_unfiltered` = ranked over
+    every token, `*_any_listed` = top-25 alone for the target or any listed synonym, `*_wrong_word` = how often
+    a wrong word is in the top 25 (the higher, the easier the test).
     hit / rank = {layer: per-prompt lens hits [n] / target ranks [n]} (None where the layer has no value)."""
     h = _reads(backend, lens, rows, fmt)
     names = ("jlens", "logit_lens", "median_rank", "jlens_unfiltered", "logit_lens_unfiltered",
-             "jlens_no_rivals", "logit_lens_no_rivals", "jlens_any_listed")
+             "jlens_no_rivals", "logit_lens_no_rivals", "jlens_any_listed", "jlens_beats_all_rivals",
+             "jlens_wrong_word", "logit_lens_wrong_word")
     out: dict[str, dict[int, float | None]] = {name: {} for name in names}
     hit: dict[int, torch.Tensor | None] = {}
     rank: dict[int, torch.Tensor | None] = {}
     also = [[t for w in r.get("also", []) if (t := _single_token(backend.tokenizer, r["prompt"], w)) is not None]
             for r in rows]
+    wrong = _wrong_words(rows, ids.tolist(), rivals)
     for layer in lens.layers:
         x = _at(h, layer, hook)
         if x is None:
@@ -270,7 +282,9 @@ def _lens_fit(backend, lens, rows, ids: torch.Tensor, rivals, hook: str, fmt: st
             out[name][layer] = _share(got)
             out[f"{name}_no_rivals"][layer] = pilot.recall_at_k(logits, ids, TOPK)
             out[f"{name}_unfiltered"][layer] = _share(pilot.hits(raw, ids, TOPK, rivals))
+            out[f"{name}_wrong_word"][layer] = pilot.wrong_word_rate(logits, TOPK, wrong)
             if name == "jlens":
+                out["jlens_beats_all_rivals"][layer] = _share(pilot.hits(logits, ids, TOPK, rivals, max_above=0))
                 hit[layer], rank[layer] = got, pilot.ranks(logits, ids)
                 out["median_rank"][layer] = pilot.median_rank(logits, ids)
                 top = logits.topk(TOPK, dim=-1).indices.tolist()
@@ -316,7 +330,7 @@ def _extra_reports(backend, lens, rows, ids, rivals, hit, rank, hook: str, mask)
 
 def _p5_band(backend, lens, sets: dict[str, list[dict]], hook: str, c: _Checks) -> tuple[int, int] | None:
     """Pick the band by lens fit: score = mean over BAND_SETS of lens recall@25 among words, chat format
-    (two-step: the hidden word must also beat its rivals); each set must also reach band.min_recall_each."""
+    (two-step: at most one rival above the hidden word); each set must also reach band.min_recall_each."""
     mask = word_filter.non_word_mask(backend.tokenizer, backend.unembedding().shape[0])
     fields: dict = {"hook": hook, "k": TOPK, "n_filtered_tokens": int(mask.sum()), "sets": {}}
     fit: dict[str, dict] = {}

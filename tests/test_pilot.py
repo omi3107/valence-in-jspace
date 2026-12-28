@@ -520,7 +520,8 @@ def test_p5_score_is_the_mean_of_both_sets_in_chat_format_with_everything_else_r
     for s in (f, t):
         for fmt in ("chat", "plain"):
             assert set(s[fmt]) == {"jlens", "logit_lens", "median_rank", "jlens_unfiltered", "logit_lens_unfiltered",
-                                   "jlens_no_rivals", "logit_lens_no_rivals", "jlens_any_listed"}
+                                   "jlens_no_rivals", "logit_lens_no_rivals", "jlens_any_listed",
+                                   "jlens_beats_all_rivals", "jlens_wrong_word", "logit_lens_wrong_word"}
             assert s[fmt]["jlens"] == s[fmt]["logit_lens"]  # identity lens = logit lens
     assert set(p5["band_per_set"]) == {"feelings", "two_step"}  # reported, never used to pick
 
@@ -587,17 +588,25 @@ def test_pilot_prompt_sets_follow_their_rules():
 
 
 # ---- rivals, extra reports and the reading position (researcher, 2026-12-28) ------------
-def test_hits_need_the_top_k_and_a_win_over_every_rival():
-    logits = torch.tensor([[5.0, 4.0, 3.0, 2.0, 1.0]] * 4)
-    ids = torch.tensor([1, 1, 1, 3])
-    assert pilot.hits(logits, ids, k=3).tolist() == [True, True, True, False]
-    # row 0 beats both rivals; row 1 loses to rival 0; row 2 has none; row 3 wins but is outside the top 3
-    assert pilot.hits(logits, ids, k=3, rivals=[[2, 3], [0, 2], [], [4]]).tolist() == [True, False, True, False]
-    assert pilot.hits(logits.flip(-1), ids, k=1, rivals=[[], [], [], []]).tolist() == [False] * 4
+def test_hits_need_the_top_k_and_at_most_one_rival_above():
+    logits = torch.tensor([[5.0, 4.0, 3.0, 2.0, 1.0]] * 5)
+    ids = torch.tensor([2, 2, 2, 2, 3])
+    assert pilot.hits(logits, ids, k=3).tolist() == [True, True, True, True, False]
+    # rivals above the target: none; one (a close relative, allowed); two; no rivals; none but outside the top 3
+    rivals = [[3, 4], [0, 3], [0, 1], [], [4]]
+    assert pilot.MAX_RIVALS_ABOVE == 1
+    assert pilot.hits(logits, ids, k=3, rivals=rivals).tolist() == [True, True, False, True, False]
+    assert pilot.hits(logits, ids, k=3, rivals=rivals, max_above=0).tolist() == [True, False, False, True, False]
 
 
-def test_a_tie_with_a_rival_is_not_a_hit():
-    assert pilot.hits(torch.tensor([[2.0, 2.0, 0.0]]), torch.tensor([0]), k=3, rivals=[[1]]).tolist() == [False]
+def test_a_tie_with_a_rival_counts_as_above():
+    tie = torch.tensor([[2.0, 2.0, 0.0]])
+    assert pilot.hits(tie, torch.tensor([0]), k=3, rivals=[[1]], max_above=0).tolist() == [False]
+
+
+def test_wrong_word_rate_is_the_share_of_wrong_words_in_the_top_k():
+    logits = torch.tensor([[5.0, 4.0, 3.0, 2.0, 1.0]] * 2)
+    assert pilot.wrong_word_rate(logits, k=2, wrong=[[0, 3], [3, 4]]) == pytest.approx((0.5 + 0.0) / 2)
 
 
 @pytest.mark.parametrize("text, word", [(" very sad", "very"), (" a little sad", "a"), (" sad", None), ("", None),
@@ -657,9 +666,20 @@ def test_p5_reports_rivals_kinds_own_answers_and_clue_end_next_to_the_score(back
     for layer in layers:
         score = two["chat"]["jlens"][layer]
         assert score == pytest.approx((two["recall_by_kind"]["x"][layer] + two["recall_by_kind"]["y"][layer]) / 2)
+        assert two["chat"]["jlens_beats_all_rivals"][layer] <= score
         assert score <= two["chat"]["jlens_no_rivals"][layer] <= two["chat"]["jlens_any_listed"][layer]
+        assert 0 <= two["chat"]["jlens_wrong_word"][layer] <= 1
         assert len(two["ranks"][layer]) == 4
     assert "rivals" not in p5["sets"]["feelings"]  # feelings: no rivals, several words can be right
+
+
+def test_wrong_words_are_the_rivals_or_the_feelings_of_the_other_side():
+    from vibecheck.stages import pilot as stage
+
+    feel = [{"valence": v} for v in ("bad", "bad", "good", "good")]
+    assert stage._wrong_words(feel, [1, 2, 3, 3], None) == [[3], [3], [1, 2], [1, 2]]
+    assert stage._wrong_words([{"kind": "x"}] * 2, [1, 2], [[2], [1]]) == [[2], [1]]
+    assert stage._wrong_words([{}, {}], [1, 2], None) == [[2], [1]]  # no labels: every other target
 
 
 # ---- the 25% rule and the word filter (researcher, 2026-12-28) -------------------
