@@ -714,3 +714,63 @@ def test_config_refuses_a_minimum_per_group_outside_zero_to_one(tmp_path):
     path.write_bytes(text.replace("min_recall_each = 0.0", "min_recall_each = 25").encode())
     with pytest.raises(ConfigError, match="band.min_recall_each"):
         load_config(path)
+
+
+# ---- warnings: test too hard / too easy (researcher, 2026-12-28) ------------------
+def _group(n_answered=50, right=0.6, wrong=0.1):
+    return {"n_used": 60, "n_answered": n_answered, "right": {3: right, 4: None}, "wrong": {3: wrong, 4: None}}
+
+
+def test_no_difficulty_warning_at_the_limits():
+    report, warnings = pilot.difficulty({"two_step": _group(48, 0.6, 0.3)}, [3, 4])  # exactly 80% and half
+    assert warnings == [] and report["two_step"] == {
+        "answered": 0.8, "right_word": 0.6, "wrong_word": 0.3, "too_hard": False, "too_easy": False}
+
+
+def test_difficulty_warns_per_group_when_the_model_fails_or_wrong_words_show_up_often():
+    report, warnings = pilot.difficulty(
+        {"feelings": _group(47), "two_step": _group(60, 0.6, 0.35)}, [3])
+    assert report["feelings"]["too_hard"] is True and report["feelings"]["too_easy"] is False
+    assert report["two_step"]["too_easy"] is True and report["two_step"]["too_hard"] is False
+    assert len(warnings) == 2 and "feelings" in warnings[0] and "hard" in warnings[0]
+    assert "two_step" in warnings[1] and "easy" in warnings[1]
+
+
+def test_p5_adds_the_difficulty_warnings_without_changing_the_pick(backend, tmp_path, toy_sets, monkeypatch):
+    from vibecheck.stages import pilot as stage
+
+    monkeypatch.setattr(stage, "_own_answers", lambda b, rows: [f" {r['target']}" for r in rows])
+    easy = _run(backend, *_setup(tmp_path / "a", min_recall=0.0))
+    monkeypatch.setattr(stage, "_own_answers", lambda b, rows: [" ?"] * len(rows))
+    hard = _run(backend, *_setup(tmp_path / "b", min_recall=0.0))
+    for name in ("feelings", "two_step"):
+        assert easy["checks"]["P5"]["difficulty"][name]["too_hard"] is False
+        assert hard["checks"]["P5"]["difficulty"][name]["too_hard"] is True
+    assert sum("too hard" in w for w in hard["warnings"]) == 2
+    assert hard["proposals"] == easy["proposals"] and hard["checks"]["P5"]["passed"] == easy["checks"]["P5"]["passed"]
+
+
+# ---- the comparison lens (ADR 0001): reported, never picks ------------------------------
+def test_the_comparison_lens_is_scored_on_the_same_prompts_and_never_changes_the_pick(backend, tmp_path, toy_sets):
+    alone = _run(backend, *_setup(tmp_path / "a", min_recall=0.0))
+    lens = _identity(backend)
+    lens.compare = _identity(backend)
+    lens.compare.readout = lambda h, layer: -backend.final_norm(h) @ backend.unembedding().T  # a bad lens
+    both = _run(backend, *_setup(tmp_path / "b", min_recall=0.0), lens=lens)
+    assert both["proposals"] == alone["proposals"]
+    p4, p5 = both["checks"]["P4"], both["checks"]["P5"]
+    assert set(p4["compare_lens"]) >= {"layer", "agreement", "top5"}
+    assert p4["agreement"] == alone["checks"]["P4"]["agreement"]
+    for name in ("feelings", "two_step"):
+        s = p5["sets"][name]
+        assert s["chat"] == alone["checks"]["P5"]["sets"][name]["chat"]
+        assert set(s["compare_lens"]) == {"chat", "plain"}
+        assert s["compare_lens"]["chat"]["jlens"] != s["chat"]["jlens"]
+        assert s["compare_lens"]["chat"]["logit_lens"] == s["chat"]["logit_lens"]
+    assert "band" in p5["compare_lens"] and "score" in p5["compare_lens"]
+    assert both["checks"]["P3"]["compare_lens"]["layers"] == lens.compare.layers
+
+
+def test_without_a_comparison_lens_the_report_says_none(backend, tmp_path, toy_sets):
+    checks = _run(backend, *_setup(tmp_path, min_recall=0.0))["checks"]
+    assert checks["P3"]["compare_lens"] is None and checks["P5"]["compare_lens"] is None

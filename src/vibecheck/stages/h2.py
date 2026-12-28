@@ -21,15 +21,23 @@ from vibecheck.datasets.manifest import load_set
 from vibecheck.vectors import unit_rows
 
 
+def _tails(lens, layers) -> tuple[str, ...]:
+    """H2b variants. The comparison lens (ADR 0001) is reported when it has every band layer; never graded."""
+    has = lens.compare is not None and set(layers) <= set(lens.compare.layers)
+    return ("", "_unfiltered", "_compare_lens") if has else ("", "_unfiltered")
+
+
 def _read(backend, lens, texts, layers, blocks, skip, word_ids, mask):
     """Each text as one user message, its own tokens from `skip` on (h1 span rule).
 
     Returns span-mean activations [n, L, d] (cpu), best ranks {set: [[rank per layer] per text]}
-    among words (`mask` = hidden tokens) and, as `<set>_unfiltered`, among all tokens,
+    among words (`mask` = hidden tokens) and, as `<set>_unfiltered`, among all tokens, and with a comparison
+    lens as `<set>_compare_lens` (words only; layers that lens has),
     span lengths (tokens read) and the count of texts shorter than `skip`.
     """
     read_blocks = sorted(set(blocks.values()))
-    acts, ranks, lengths, n_short = [], {f"{k}{tail}": [] for k in word_ids for tail in ("", "_unfiltered")}, [], 0
+    tails = _tails(lens, layers)
+    acts, ranks, lengths, n_short = [], {f"{k}{tail}": [] for k in word_ids for tail in tails}, [], 0
     rows = [read_blocks.index(blocks[layer]) for layer in layers]
     for h, s in text_residuals(backend, texts, read_blocks, skip):
         n_short += s.short
@@ -37,9 +45,13 @@ def _read(backend, lens, texts, layers, blocks, skip, word_ids, mask):
         per_layer = [h[row, s.start : s.end] for row in rows]  # [T', d] each
         logits = [lens.readout(x, layer) for x, layer in zip(per_layer, layers, strict=True)]
         words = [word_filter.words_only(lg, mask) for lg in logits]
+        tables_of = {"": words, "_unfiltered": logits}
+        if "_compare_lens" in tails:
+            tables_of["_compare_lens"] = [word_filter.words_only(lens.compare.readout(x, layer), mask)
+                                          for x, layer in zip(per_layer, layers, strict=True)]
         for name, ids in word_ids.items():
-            for key, tables in ((name, words), (f"{name}_unfiltered", logits)):
-                ranks[key].append([h2.best_rank(lg, (0, lg.shape[0]), ids) for lg in tables])
+            for tail, tables in tables_of.items():
+                ranks[f"{name}{tail}"].append([h2.best_rank(lg, (0, lg.shape[0]), ids) for lg in tables])
         lengths.append(s.end - s.start)
     return torch.stack(acts), ranks, lengths, n_short
 
@@ -90,6 +102,8 @@ def run(backend, lens, config, store) -> None:
     groups = {"emotional": [r["text"] for r in emotional], "neutral": [r["text"] for r in neutral],
               "formal": [r["formal"] for r in formal]}
     reads = {g: _read(backend, lens, texts, layers, blocks, skip, word_ids, mask) for g, texts in groups.items()}
+    if lens.compare is not None and "_compare_lens" not in _tails(lens, layers):
+        warnings.append("the comparison lens lacks a band layer: H2b not reported with it")
     n_short = {g: reads[g][3] for g in groups}
     if any(n_short.values()):
         warnings.append(f"texts shorter than skip_tokens = {skip} (all their tokens used): {n_short}")
@@ -118,7 +132,7 @@ def run(backend, lens, config, store) -> None:
             "h2b": {f"{name}{tail}": _lift(reads[group][1][f"{name}{tail}"], reads["neutral"][1][f"{name}{tail}"], j,
                                            cfg["topk"], n_boot, seed, (group, "neutral"))
                     for name, group in (("valence", "emotional"), ("control", "formal"))
-                    for tail in ("", "_unfiltered")},  # graded on the filtered numbers
+                    for tail in _tails(lens, layers)},  # graded on the filtered numbers
         }
 
     at = per_layer[str(read)]

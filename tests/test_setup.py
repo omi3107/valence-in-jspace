@@ -3,12 +3,14 @@
 Hugging Face Hub calls are faked at the module boundary; everything else is real.
 """
 
+import hashlib
+
 import pytest
 import torch
 
 from vibecheck import setup
 from vibecheck.config import load_config
-from vibecheck.lens import Lens
+from vibecheck.lens import Lens, LensError
 from vibecheck.runner import run_stage
 from vibecheck.store import MissingArtifact, Store
 
@@ -184,7 +186,8 @@ def test_download_also_prefetches_the_pinned_lens_file(tmp_path, monkeypatch):
 
     assert calls == [{"repo_id": "org/lens", "filename": "a/l.pt", "revision": "abc"}]
     m = store.load_json("download", "manifest")
-    assert m["lens"] == {"repo_id": "org/lens", "filename": "a/l.pt", "revision": "abc", "bytes": 7}
+    assert m["lens"] == {"repo_id": "org/lens", "filename": "a/l.pt", "revision": "abc", "bytes": 7,
+                         "sha256": hashlib.sha256(b"y" * 7).hexdigest()}
 
 
 def test_download_skips_the_lens_when_it_is_not_a_file_lens(tmp_path, monkeypatch):
@@ -194,3 +197,58 @@ def test_download_skips_the_lens_when_it_is_not_a_file_lens(tmp_path, monkeypatc
     monkeypatch.setattr(setup, "hf_hub_download", lambda **kw: pytest.fail("no lens download"))
     run_stage("download", cfg, store)
     assert store.load_json("download", "manifest")["lens"] is None
+
+
+# ---- J++ main lens + plain J-lens to compare (ADR 0001) ---------------------------------
+TWO = 'kind = "file"\nrepo_id = "org/lens"\nfilename = "jpp.pt"\nrevision = "aaa"\n{sha}\n' \
+      '[lens_compare]\nrepo_id = "org/lens"\nfilename = "plain.pt"\nrevision = "bbb"'
+
+
+def test_the_comparison_lens_is_loaded_next_to_the_main_lens(tmp_path, backend, monkeypatch):
+    cfg, store = make(tmp_path, TWO.format(sha=""))
+    jlens_file(tmp_path / "jpp.pt", backend, [0, 1])
+    jlens_file(tmp_path / "plain.pt", backend, [1, 2])
+    monkeypatch.setattr(setup, "hf_hub_download", lambda **kw: str(tmp_path / kw["filename"]))
+    lens = setup.build_lens(cfg, backend, store)
+    assert lens.path.name == "jpp.pt" and lens.layers == [0, 1]
+    assert lens.compare.path.name == "plain.pt" and lens.compare.layers == [1, 2]
+    assert lens.compare.compare is None
+
+
+def test_no_comparison_lens_unless_the_config_names_one(tmp_path, backend):
+    cfg, store = make(tmp_path, 'kind = "identity"')
+    assert setup.build_lens(cfg, backend, store).compare is None
+
+
+def test_download_fetches_both_lenses_and_checks_the_sha256(tmp_path, monkeypatch):
+    (tmp_path / "jpp.pt").write_bytes(b"main")
+    (tmp_path / "plain.pt").write_bytes(b"other")
+    right = hashlib.sha256(b"main").hexdigest()
+    snap = fake_snapshot(tmp_path)
+    monkeypatch.setattr("vibecheck.stages.download.snapshot_download", lambda **kw: str(snap))
+    monkeypatch.setattr(setup, "hf_hub_download", lambda **kw: str(tmp_path / kw["filename"]))
+    cfg, store = make(tmp_path, TWO.format(sha=f'sha256 = "{right}"'))
+    run_stage("download", cfg, store)
+    m = store.load_json("download", "manifest")
+    assert m["lens"]["sha256"] == right and m["lens"]["revision"] == "aaa"
+    assert m["lens_compare"]["filename"] == "plain.pt" and m["lens_compare"]["bytes"] == 5
+
+
+def test_download_stops_on_a_wrong_sha256_and_writes_no_manifest(tmp_path, monkeypatch):
+    (tmp_path / "jpp.pt").write_bytes(b"main")
+    snap = fake_snapshot(tmp_path)
+    monkeypatch.setattr("vibecheck.stages.download.snapshot_download", lambda **kw: str(snap))
+    monkeypatch.setattr(setup, "hf_hub_download", lambda **kw: str(tmp_path / kw["filename"]))
+    cfg, store = make(tmp_path, TWO.format(sha=f'sha256 = "{"0" * 64}"'))
+    with pytest.raises(LensError, match="sha256.*ask the researcher"):
+        run_stage("download", cfg, store)
+    assert not store.path("download", "manifest.json").exists()
+
+
+def test_config_refuses_an_incomplete_comparison_lens_or_a_malformed_sha256(tmp_path):
+    from vibecheck.config import ConfigError
+
+    with pytest.raises(ConfigError, match="lens_compare.revision"):
+        make(tmp_path, TWO.format(sha="").replace('\nrevision = "bbb"', ""))
+    with pytest.raises(ConfigError, match="lens.sha256"):
+        make(tmp_path, TWO.format(sha='sha256 = "abc"'))

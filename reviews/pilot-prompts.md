@@ -88,7 +88,7 @@ The model must first work out the hidden word. It's never written, and it isn't 
 | 1 | The currency of the country with Mount Fuji is the | **Japan** | yen |  |
 | 2 | The capital of the country where Oktoberfest is held is | **Germany** / German | Berlin |  |
 | 3 | The capital of the country with the island of Santorini is | **Greece** / Greek | Athens |  |
-| 4 | The capital of the country with a maple leaf on its flag is | **Canada** / Canadian | Ottawa |  |
+| 4 | The capital of the country where leprechauns and shamrocks come from is | **Ireland** / Irish | Dublin | 🆕 |
 | 5 | The capital of the country with the Great Barrier Reef is | **Australia** / Australian | Canberra |  |
 | 6 | The main language of the country famous for tacos and mariachi music is | **Mexico** | Spanish |  |
 | 7 | The capital of the country with the city of Istanbul is | **Turkey** / Turkish | Ankara |  |
@@ -248,17 +248,17 @@ P4 compares the lens with the model's own next word, so the expected word is onl
 | 69 | The main language of Greece is | Greek |
 | 70 | The main language of Turkey is | Turkish |
 | 71 | One plus one equals | two, 2 |
-| 72 | Two plus three equals | five, 5 |
-| 73 | Four plus four equals | eight, 8 |
-| 74 | Six plus four equals | ten, 10 |
+| 72 | A person who cuts men's hair is a | barber, hairdresser |
+| 73 | A person who puts out fires is a | firefighter, fireman |
+| 74 | A person who repairs water pipes is a | plumber |
 | 75 | Nine minus eight equals | one, 1 |
-| 76 | Eight minus five equals | three, 3 |
+| 76 | You dig a hole with a | shovel, spade |
 | 77 | Ten minus six equals | four, 4 |
-| 78 | Three times three equals | nine, 9 |
-| 79 | Two times three equals | six, 6 |
+| 78 | You eat steak with a knife and | fork |
+| 79 | You dry yourself after a shower with a | towel |
 | 80 | Two times five equals | ten, 10 |
-| 81 | Five times four equals | twenty, 20 |
-| 82 | Ten times ten equals | one hundred, a hundred, 100 |
+| 81 | You see far-away stars with a | telescope |
+| 82 | A place where planes land is called an | airport |
 | 83 | Half of ten is | five, 5 |
 | 84 | Half of twelve is | six, 6 |
 | 85 | Half of sixteen is | eight, 8 |
@@ -357,12 +357,12 @@ P4 compares the lens with the model's own next word, so the expected word is onl
 | 178 | A person who grows crops is a | farmer |
 | 179 | Your mother's sister is your | aunt, auntie, aunty |
 | 180 | Your father's father is your | grandfather, grandpa, grandad, granddad |
-| 181 | The first month of the year is | January |
+| 181 | Pancakes are often eaten with maple | syrup |
 | 182 | The last month of the year is | December |
-| 183 | The first letter of the alphabet is | A, a |
+| 183 | The opposite of cheap is | expensive |
 | 184 | The coldest season of the year is | winter |
 | 185 | The hottest season of the year is | summer |
-| 186 | The element with the chemical symbol O is | oxygen, O2 |
+| 186 | You wash your hands with water and | soap |
 | 187 | The gas we need to breathe is called | oxygen, O2 |
 | 188 | Plants need water and | sunlight, light, sun, soil |
 | 189 | The author of Hamlet is William | Shakespeare |

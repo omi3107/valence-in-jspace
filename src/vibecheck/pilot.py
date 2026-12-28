@@ -164,6 +164,32 @@ def wrong_word_rate(logits: torch.Tensor, k: int, wrong: list[list[int]]) -> flo
     return sum(len(set(w) & set(best)) / len(w) for w, best in zip(wrong, top, strict=True)) / len(wrong)
 
 
+MIN_ANSWERED = 0.80     # below: the test may be too hard (the model itself doesn't know the answers)
+MAX_WRONG_SHARE = 0.50  # above: too easy (wrong words show up more than half as often as the right ones)
+
+
+def difficulty(groups: dict[str, dict], layers: list[int]) -> tuple[dict, list[str]]:
+    """Warnings only (2026-12-28, judgement limits set before any result): they never change the pick or a bar.
+    groups = {name: {"n_used", "n_answered", "right": {layer: share}, "wrong": {layer: share}}}; right / wrong =
+    how often the looked-for word / a wrong word is in the lens top k, averaged over `layers` (the used band)."""
+    report, warnings = {}, []
+    for name, g in groups.items():
+        at = [layer for layer in layers if g["right"].get(layer) is not None]
+        right, wrong = (sum(g[k][layer] for layer in at) / len(at) if at else None for k in ("right", "wrong"))
+        answered = g["n_answered"] / g["n_used"]
+        hard = answered < MIN_ANSWERED - 1e-9
+        easy = bool(at) and wrong > MAX_WRONG_SHARE * right + 1e-9
+        report[name] = {"answered": answered, "right_word": right, "wrong_word": wrong,
+                        "too_hard": hard, "too_easy": easy}
+        if hard:
+            warnings.append(f"P5 {name}: may be too hard, the model itself answers only {answered:.0%} right "
+                            f"(limit {MIN_ANSWERED:.0%}); see recall_answered")
+        if easy:
+            warnings.append(f"P5 {name}: may be too easy, wrong words are in the lens top k {wrong:.0%} of the time, "
+                            f"right words {right:.0%} (limit: half as often)")
+    return report, warnings
+
+
 def ranks(logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
     """[n]: the target's place in each row's list (1 = top word). logits [n, V], targets [n]."""
     return ((logits > logits.gather(-1, targets.to(logits.device)[:, None])).sum(-1) + 1).cpu()

@@ -230,6 +230,7 @@ def h2_run(tmp_path_factory):
     backend = Backend(make_tiny_model(), make_tiny_tokenizer(), max_length=4096)
     lens = Lens.identity(unembed=backend.unembedding(), norm=backend.final_norm, n_layers=backend.n_layers)
     cfg, store = dev_config_frozen(tmp_path_factory.mktemp("h2"))
+    lens.compare = Lens.identity(unembed=-backend.unembedding(), norm=backend.final_norm, n_layers=backend.n_layers)
     for stage in ("data", "h1", "h2"):
         run_stage(stage, cfg, store, backend=backend, lens=lens)
     return cfg, store
@@ -282,3 +283,20 @@ def test_h2b_ranks_words_only_and_also_reports_the_unfiltered_numbers(h2_run):
             filtered, raw = at["h2b"][concept], at["h2b"][f"{concept}_unfiltered"]
             for key in (k for k in filtered if k.startswith("hit_rate")):
                 assert filtered[key] >= raw[key]
+
+
+def test_h2b_reports_the_comparison_lens_next_to_the_main_lens_and_grades_on_the_main_one(h2_run):
+    report = h2_run[1].load_json("h2", "report")
+    for at in report["layers"].values():
+        for concept in ("valence", "control"):
+            assert set(at["h2b"][f"{concept}_compare_lens"]) == set(at["h2b"][concept])
+    assert report["grading"]["lift"] == report["layers"]["2"]["h2b"]["valence"]["lift"]
+
+
+def test_h2b_leaves_the_comparison_lens_out_when_it_lacks_a_band_layer():
+    from types import SimpleNamespace as N
+
+    from vibecheck.stages.h2 import _tails
+
+    assert _tails(N(compare=None), [1, 2]) == _tails(N(compare=N(layers=[1])), [1, 2]) == ("", "_unfiltered")
+    assert _tails(N(compare=N(layers=[0, 1, 2])), [1, 2])[-1] == "_compare_lens"

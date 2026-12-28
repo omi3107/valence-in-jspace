@@ -4,6 +4,7 @@ lens.kind:
 - "fitted":   the dev lens written by stage `fit_lens` (dev only)
 - "file":     the pinned file `lens.repo_id` / `lens.filename` / `lens.revision` from the HF Hub
 - "identity": J = I (logit lens); tests and fallback only, no science
+`[lens_compare]` (ADR 0001) names a second pinned file: loaded as `lens.compare`, reported only, never picks layers.
 """
 
 from __future__ import annotations
@@ -34,14 +35,20 @@ def build_backend(config):
     return Backend.from_pretrained(config["model"]["id"], config["model"]["dtype"], device_map=device_map)
 
 
-def _pinned_file(config) -> str:
-    return hf_hub_download(repo_id=lookup(config, "lens.repo_id"), filename=lookup(config, "lens.filename"),
-                           revision=lookup(config, "lens.revision"))
+def _pinned_file(config, section: str = "lens") -> str:
+    return hf_hub_download(**{k: lookup(config, f"{section}.{k}") for k in ("repo_id", "filename", "revision")})
 
 
 def build_lens(config, backend, store) -> Lens:
-    kind = lookup(config, "lens.kind")
     common = {"unembed": backend.unembedding(), "norm": backend.final_norm, "n_layers": backend.n_layers}
+    lens = _main_lens(config, store, common)
+    if "lens_compare" in config:
+        lens.compare = Lens.from_file(_pinned_file(config, "lens_compare"), **common)
+    return lens
+
+
+def _main_lens(config, store, common: dict) -> Lens:
+    kind = lookup(config, "lens.kind")
     if kind == "identity":
         return Lens.identity(**common)
     if kind == "fitted":

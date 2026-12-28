@@ -69,17 +69,17 @@
 {"id": "pilot_facts-068", "set": "pilot_facts", "prompt": "The main language of Greece is", "target": "Greek", "also": []}
 {"id": "pilot_facts-069", "set": "pilot_facts", "prompt": "The main language of Turkey is", "target": "Turkish", "also": []}
 {"id": "pilot_facts-070", "set": "pilot_facts", "prompt": "One plus one equals", "target": "two", "also": ["2"]}
-{"id": "pilot_facts-071", "set": "pilot_facts", "prompt": "Two plus three equals", "target": "five", "also": ["5"]}
-{"id": "pilot_facts-072", "set": "pilot_facts", "prompt": "Four plus four equals", "target": "eight", "also": ["8"]}
-{"id": "pilot_facts-073", "set": "pilot_facts", "prompt": "Six plus four equals", "target": "ten", "also": ["10"]}
+{"id": "pilot_facts-071", "set": "pilot_facts", "prompt": "A person who cuts men's hair is a", "target": "barber", "also": ["hairdresser"]}
+{"id": "pilot_facts-072", "set": "pilot_facts", "prompt": "A person who puts out fires is a", "target": "firefighter", "also": ["fireman"]}
+{"id": "pilot_facts-073", "set": "pilot_facts", "prompt": "A person who repairs water pipes is a", "target": "plumber", "also": []}
 {"id": "pilot_facts-074", "set": "pilot_facts", "prompt": "Nine minus eight equals", "target": "one", "also": ["1"]}
-{"id": "pilot_facts-075", "set": "pilot_facts", "prompt": "Eight minus five equals", "target": "three", "also": ["3"]}
+{"id": "pilot_facts-075", "set": "pilot_facts", "prompt": "You dig a hole with a", "target": "shovel", "also": ["spade"]}
 {"id": "pilot_facts-076", "set": "pilot_facts", "prompt": "Ten minus six equals", "target": "four", "also": ["4"]}
-{"id": "pilot_facts-077", "set": "pilot_facts", "prompt": "Three times three equals", "target": "nine", "also": ["9"]}
-{"id": "pilot_facts-078", "set": "pilot_facts", "prompt": "Two times three equals", "target": "six", "also": ["6"]}
+{"id": "pilot_facts-077", "set": "pilot_facts", "prompt": "You eat steak with a knife and", "target": "fork", "also": []}
+{"id": "pilot_facts-078", "set": "pilot_facts", "prompt": "You dry yourself after a shower with a", "target": "towel", "also": []}
 {"id": "pilot_facts-079", "set": "pilot_facts", "prompt": "Two times five equals", "target": "ten", "also": ["10"]}
-{"id": "pilot_facts-080", "set": "pilot_facts", "prompt": "Five times four equals", "target": "twenty", "also": ["20"]}
-{"id": "pilot_facts-081", "set": "pilot_facts", "prompt": "Ten times ten equals", "target": "one hundred", "also": ["a hundred", "100"]}
+{"id": "pilot_facts-080", "set": "pilot_facts", "prompt": "You see far-away stars with a", "target": "telescope", "also": []}
+{"id": "pilot_facts-081", "set": "pilot_facts", "prompt": "A place where planes land is called an", "target": "airport", "also": []}
 {"id": "pilot_facts-082", "set": "pilot_facts", "prompt": "Half of ten is", "target": "five", "also": ["5"]}
 {"id": "pilot_facts-083", "set": "pilot_facts", "prompt": "Half of twelve is", "target": "six", "also": ["6"]}
 {"id": "pilot_facts-084", "set": "pilot_facts", "prompt": "Half of sixteen is", "target": "eight", "also": ["8"]}
@@ -178,12 +178,12 @@
 {"id": "pilot_facts-177", "set": "pilot_facts", "prompt": "A person who grows crops is a", "target": "farmer", "also": []}
 {"id": "pilot_facts-178", "set": "pilot_facts", "prompt": "Your mother's sister is your", "target": "aunt", "also": ["auntie", "aunty"]}
 {"id": "pilot_facts-179", "set": "pilot_facts", "prompt": "Your father's father is your", "target": "grandfather", "also": ["grandpa", "grandad", "granddad"]}
-{"id": "pilot_facts-180", "set": "pilot_facts", "prompt": "The first month of the year is", "target": "January", "also": []}
+{"id": "pilot_facts-180", "set": "pilot_facts", "prompt": "Pancakes are often eaten with maple", "target": "syrup", "also": []}
 {"id": "pilot_facts-181", "set": "pilot_facts", "prompt": "The last month of the year is", "target": "December", "also": []}
-{"id": "pilot_facts-182", "set": "pilot_facts", "prompt": "The first letter of the alphabet is", "target": "A", "also": ["a"]}
+{"id": "pilot_facts-182", "set": "pilot_facts", "prompt": "The opposite of cheap is", "target": "expensive", "also": []}
 {"id": "pilot_facts-183", "set": "pilot_facts", "prompt": "The coldest season of the year is", "target": "winter", "also": []}
 {"id": "pilot_facts-184", "set": "pilot_facts", "prompt": "The hottest season of the year is", "target": "summer", "also": []}
-{"id": "pilot_facts-185", "set": "pilot_facts", "prompt": "The element with the chemical symbol O is", "target": "oxygen", "also": ["O2"]}
+{"id": "pilot_facts-185", "set": "pilot_facts", "prompt": "You wash your hands with water and", "target": "soap", "also": []}
 {"id": "pilot_facts-186", "set": "pilot_facts", "prompt": "The gas we need to breathe is called", "target": "oxygen", "also": ["O2"]}
 {"id": "pilot_facts-187", "set": "pilot_facts", "prompt": "Plants need water and", "target": "sunlight", "also": ["light", "sun", "soil"]}
 {"id": "pilot_facts-188", "set": "pilot_facts", "prompt": "The author of Hamlet is William", "target": "Shakespeare", "also": []}

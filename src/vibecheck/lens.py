@@ -136,6 +136,7 @@ class Lens:
 
     def __init__(self, per_layer: dict[int, torch.Tensor], form: str, unembed: torch.Tensor, norm, path=None):
         self._per_layer = per_layer
+        self.compare: Lens | None = None  # a second lens, reported next to this one (setup.build_lens sets it)
         self.path = path  # the file it came from (pilot P3 records its structure); None for identity
         self.form = form
         self._w_u = unembed

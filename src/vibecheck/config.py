@@ -44,7 +44,9 @@ ALLOWED: dict[str, set[str]] = {
     "generation": {"greedy"},
     "store": {"root"},
     "lens": {"kind", "repo_id", "filename", "revision", "layers", "hook", "fit_repo_commit",
-             "fit_n_prompts", "fit_max_seq_len", "fit_dim_batch", "fit_run_id"},  # fit_*: dev stage fit_lens (T11)
+             "fit_n_prompts", "fit_max_seq_len", "fit_dim_batch", "fit_run_id",  # fit_*: dev stage fit_lens (T11)
+             "sha256"},  # checked by `download`
+    "lens_compare": {"repo_id", "filename", "revision", "sha256"},  # ADR 0001: reported next to `lens`, never picks
     "band": {"start", "end", "ablate_layers", "min_recall",
              "min_layers", "fallback",  # P5 rule of 2026-12-26: shortest band; [start, end] when none passes
              "min_recall_each"},  # 2026-12-28: each prompt group's own minimum
@@ -171,6 +173,13 @@ def load_config(path: str | Path) -> Config:
     each = raw.get("band", {}).get("min_recall_each")
     if each is not None and not (type(each) in (int, float) and 0 <= each <= 1):
         raise ConfigError(f"band.min_recall_each must be between 0 and 1, got {each!r}")
+    if "lens_compare" in raw:
+        for key in ("repo_id", "filename", "revision"):
+            _get(raw, f"lens_compare.{key}")
+    for section in ("lens", "lens_compare"):
+        sha = raw.get(section, {}).get("sha256")
+        if sha is not None and not (isinstance(sha, str) and len(sha) == 64 and set(sha) <= set("0123456789abcdef")):
+            raise ConfigError(f"{section}.sha256 must be 64 lowercase hex digits, got {sha!r}")
     return Config(raw, path, hashlib.sha256(data).hexdigest(), text)
 
 

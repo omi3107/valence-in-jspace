@@ -132,9 +132,12 @@ def _p3_lens(backend, lens, c: _Checks) -> bool:
     path = getattr(lens, "path", None)  # T11/T12 set it on a lens loaded from a file
     if path is not None:
         info["structure"] = inspect_lens_file(path)
+        info["file"] = str(path)
     elif kind == "file":
         info["structure"] = None
         c.warnings.append("P3: lens has no `path`, so the file structure was not recorded")
+    info["compare_lens"] = None if lens.compare is None else {
+        "file": str(lens.compare.path), "form": lens.compare.form, "layers": lens.compare.layers}
     bad = [layer for layer in lens.layers if not 0 <= layer < backend.n_layers]
     d = int(lens.token_vector(lens.layers[0], 0).shape[0]) if lens.layers else None
     if not lens.layers or bad or d != backend.d_model:
@@ -168,7 +171,9 @@ def _at(h: dict[int, torch.Tensor], layer: int, hook: str) -> torch.Tensor | Non
 
 
 def _reads(backend, lens, rows, fmt: str = "chat", at_clue_end: bool = False) -> dict[int, torch.Tensor]:
-    needed = set(lens.layers) | {layer - 1 for layer in lens.layers if layer > 0} | {backend.n_layers - 1}
+    """Residuals every layer of the lens and of its comparison lens needs: both read the same states."""
+    layers = {*lens.layers, *(lens.compare.layers if lens.compare else ())}
+    needed = layers | {layer - 1 for layer in layers if layer > 0} | {backend.n_layers - 1}
     prompts = _band_prompts(backend, rows, fmt)
     return _last_residuals(backend, prompts, sorted(needed), _clue_spans(backend, rows, prompts) if at_clue_end else None)
 
@@ -199,8 +204,14 @@ def _p4_hook(backend, lens, rows, c: _Checks) -> str | None:
     x = _at(h, last, result["hook"])
     logit_top1 = float(((backend.final_norm(x) @ backend.unembedding().T).argmax(-1) == model_logits.argmax(-1))
                        .float().mean())  # plain logit lens, same layer and convention
+    compare = None
+    if lens.compare is not None:  # reported only
+        last_c = lens.compare.layers[-1]
+        compare = {"layer": last_c, **pilot.hook_check(lens.compare, last_c, {k: _at(h, last_c, k) for k in hooks.HOOKS},
+                                                       model_logits.argmax(-1))}
     verdict = pilot.p4_rule(result, logit_top1, min_margin=min_margin, min_top5=bar)
     fields = {"layer": last, "n": len(rows), **result, "logit_lens_top1": logit_top1,
+              "compare_lens": compare,
               "margin": verdict["margin"], "conditions": verdict["conditions"],
               "thresholds": {"min_hook_margin": min_margin, "min_top5": bar, "top1_warning_bar": bar}}
     if verdict["margin_skipped"]:
@@ -252,14 +263,13 @@ def _own_answers(backend, rows) -> list[str]:
             for text in backend.generate(prompts[i : i + BATCH], max_new_tokens=OWN_TOKENS)]
 
 
-def _lens_fit(backend, lens, rows, ids: torch.Tensor, rivals, hook: str, fmt: str, mask: torch.Tensor):
-    """(by_layer, hit, rank). by_layer, per lens layer: recall@25 of the target for the lens and the plain logit
+def _lens_fit(backend, lens, h, rows, ids: torch.Tensor, rivals, hook: str, mask: torch.Tensor):
+    """h = `_reads` of the rows. (by_layer, hit, rank). by_layer, per lens layer: recall@25 of the target for the lens and the plain logit
     lens, and the lens median rank, all ranked among words only (`mask` = hidden tokens). A hit may have at most
     one rival above it; `*_beats_all_rivals` = none, `*_no_rivals` = top-25 alone, `*_unfiltered` = ranked over
     every token, `*_any_listed` = top-25 alone for the target or any listed synonym, `*_wrong_word` = how often
     a wrong word is in the top 25 (the higher, the easier the test).
     hit / rank = {layer: per-prompt lens hits [n] / target ranks [n]} (None where the layer has no value)."""
-    h = _reads(backend, lens, rows, fmt)
     names = ("jlens", "logit_lens", "median_rank", "jlens_unfiltered", "logit_lens_unfiltered",
              "jlens_no_rivals", "logit_lens_no_rivals", "jlens_any_listed", "jlens_beats_all_rivals",
              "jlens_wrong_word", "logit_lens_wrong_word")
@@ -328,6 +338,10 @@ def _extra_reports(backend, lens, rows, ids, rivals, hit, rank, hook: str, mask)
     return out
 
 
+def _jsonable(by_fmt: dict) -> dict:
+    return {fmt: {m: {str(k): v for k, v in values.items()} for m, values in by.items()} for fmt, by in by_fmt.items()}
+
+
 def _p5_band(backend, lens, sets: dict[str, list[dict]], hook: str, c: _Checks) -> tuple[int, int] | None:
     """Pick the band by lens fit: score = mean over BAND_SETS of lens recall@25 among words, chat format
     (two-step: at most one rival above the hidden word); each set must also reach band.min_recall_each."""
@@ -335,6 +349,7 @@ def _p5_band(backend, lens, sets: dict[str, list[dict]], hook: str, c: _Checks) 
     fields: dict = {"hook": hook, "k": TOPK, "n_filtered_tokens": int(mask.sum()), "sets": {}}
     fit: dict[str, dict] = {}
     extra: dict[str, dict] = {}
+    compare: dict[str, dict] = {}  # the comparison lens on the same residuals: reported, never picks
     for name, rows in sets.items():
         targets = [_single_token(backend.tokenizer, r["prompt"], r["target"]) for r in rows]
         used = [r for r, t in zip(rows, targets, strict=True) if t is not None]
@@ -344,7 +359,12 @@ def _p5_band(backend, lens, sets: dict[str, list[dict]], hook: str, c: _Checks) 
             ids = torch.tensor([t for t in targets if t is not None])
             word_filter.require_visible(ids, mask)
             rivals = _rivals(used, ids.tolist())
-            fits = {fmt: _lens_fit(backend, lens, used, ids, rivals, hook, fmt, mask) for fmt in ("chat", "plain")}
+            fits = {}
+            for fmt in ("chat", "plain"):
+                h = _reads(backend, lens, used, fmt)
+                fits[fmt] = _lens_fit(backend, lens, h, used, ids, rivals, hook, mask)
+                if lens.compare is not None:
+                    compare.setdefault(name, {})[fmt] = _lens_fit(backend, lens.compare, h, used, ids, rivals, hook, mask)[0]
             fit[name] = {fmt: by_layer for fmt, (by_layer, _, _) in fits.items()}
             extra[name] = _extra_reports(backend, lens, used, ids, rivals, *fits["chat"][1:], hook, mask)
     empty = [name for name in sets if name not in fit]
@@ -352,8 +372,9 @@ def _p5_band(backend, lens, sets: dict[str, list[dict]], hook: str, c: _Checks) 
         c.record("P5", "workspace_band", False, reason=f"no single-token targets in {empty}", **fields)
         return None
     for name, by_fmt in fit.items():
-        fields["sets"][name] |= {fmt: {m: {str(k): v for k, v in values.items()} for m, values in by.items()}
-                                 for fmt, by in by_fmt.items()} | extra[name]
+        fields["sets"][name] |= _jsonable(by_fmt) | extra[name]
+        if name in compare:
+            fields["sets"][name]["compare_lens"] = _jsonable(compare[name])
     min_each = c.thresholds["band.min_recall_each"]
     score, gated = pilot.layer_scores({name: fit[name]["chat"]["jlens"] for name in sets}, min_each)
     fields["score"] = {str(k): v for k, v in score.items()}
@@ -367,12 +388,18 @@ def _p5_band(backend, lens, sets: dict[str, list[dict]], hook: str, c: _Checks) 
     def pick(recall):
         return pilot.band(recall, backend.n_layers, bar, min_layers)
 
-    fields["band_per_set"] = {}  # reported only: which band each prompt set alone would give
-    for name in sets:
+    def pick_or_none(recall):
         try:
-            fields["band_per_set"][name] = list(pick(fit[name]["chat"]["jlens"]))
+            return list(pick(recall))
         except pilot.CheckFailed:
-            fields["band_per_set"][name] = None
+            return None
+
+    # reported only: the band each prompt set alone, and the comparison lens, would give
+    fields["band_per_set"] = {name: pick_or_none(fit[name]["chat"]["jlens"]) for name in sets}
+    fields["compare_lens"] = None
+    if compare:
+        c_score, c_gated = pilot.layer_scores({name: compare[name]["chat"]["jlens"] for name in sets}, min_each)
+        fields["compare_lens"] = {"score": {str(k): v for k, v in c_score.items()}, "band": pick_or_none(c_gated)}
     passed = True
     try:
         start, end = pick(gated)
@@ -383,6 +410,11 @@ def _p5_band(backend, lens, sets: dict[str, list[dict]], hook: str, c: _Checks) 
             return None
         passed, (start, end) = False, fallback
         fields |= {"accepted": True, "fallback_used": True, "reason": f"{e}; using band.fallback"}
+    fields["difficulty"], warnings = pilot.difficulty(
+        {name: {"n_used": fields["sets"][name]["n_used"], "n_answered": extra[name]["n_answered"],
+                "right": fit[name]["chat"]["jlens_no_rivals"], "wrong": fit[name]["chat"]["jlens_wrong_word"]}
+         for name in sets}, pilot.band_lens_layers(start, end, lens.layers))
+    c.warnings += warnings
     pairs = pilot.ablate_layers(start, end, lens.layers, min_layers=min_layers)
     erased = [m for m, _ in pairs]
     c.proposals.update({"band.start": start, "band.end": end, "band.ablate_layers": erased,
