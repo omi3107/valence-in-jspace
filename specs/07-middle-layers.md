@@ -80,7 +80,7 @@ Decided with the researcher, 2026-12-25/26 (partly relayed from a side chat).
 - "At most a small change" is reported in those words and counts as "unclear" in this table (agent's reading of the strict main limit).
 - **No ranking:** never say middle or late "matters more". Erase sizes differ (main run at least 4 layers, middle 8) and a middle erase has more layers after it.
 - **Why the sizes differ:** the late region has no 8 workable layers (49-51 read at 0% with plain J-lens; 58-63 are near the output, where an erase may only change word choice or break fluency). The middle keeps 8 so later layers can rebuild the signal less easily.
-- **Who picks what:** the pilot re-run picks the main run's layers; step 1 here picks the middle 8. If the main pick lands in the middle, roles swap and the later check erases 54-57 (rule in tracker §5, not approved yet).
+- **Who picks what:** the pilot re-run picks the main run's layers; step 1 here picks the middle 8. If the main pick lands in the middle, roles swap and the later check erases 54-57 (rule approved 2026-12-26, spec 04).
 - **Optional, labelled "one possible reading, not directly tested":** the middle may reflect valence used in reasoning, late layers may be more word-like. Support only with the two-step lens result and R²_J per region; the erase itself doesn't test this.
 
 ### What we claim (researcher's framing)
