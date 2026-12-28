@@ -198,7 +198,7 @@ P4 compares the lens with the model's own next word, so the expected word is onl
 | 18 | The capital of Kenya is | Nairobi |
 | 19 | The capital of Canada is | Ottawa |
 | 20 | The capital of Australia is | Canberra |
-| 21 | The capital of China is | Beijing |
+| 21 | William Shakespeare wrote Romeo and | Juliet |
 | 22 | The capital of Thailand is | Bangkok |
 | 23 | The capital of Vietnam is | Hanoi |
 | 24 | The capital of Ukraine is | Kyiv, Kiev |
@@ -208,21 +208,21 @@ P4 compares the lens with the model's own next word, so the expected word is onl
 | 28 | The capital of Syria is | Damascus |
 | 29 | The capital of Nepal is | Kathmandu |
 | 30 | The capital of South Korea is | Seoul |
-| 31 | The opposite of old is | new, young |
-| 32 | The opposite of fast is | slow |
+| 31 | The friend of Sherlock Holmes is Doctor | Watson |
+| 32 | The telephone was invented by Alexander Graham | Bell |
 | 33 | The opposite of happy is | sad, unhappy |
 | 34 | The opposite of rich is | poor |
 | 35 | The opposite of strong is | weak |
 | 36 | The opposite of light is | dark, heavy |
-| 37 | The opposite of wet is | dry |
+| 37 | The first president of the United States was George | Washington |
 | 38 | The opposite of full is | empty |
-| 39 | The opposite of high is | low |
-| 40 | The opposite of long is | short |
-| 41 | The opposite of early is | late |
-| 42 | The opposite of loud is | quiet, silent |
-| 43 | The opposite of hard is | soft, easy |
+| 39 | Mickey Mouse was created by Walt | Disney |
+| 40 | The Titanic sank after it hit an | iceberg |
+| 41 | Santa Claus comes down the | chimney |
+| 42 | Harry Potter goes to a school called | Hogwarts |
+| 43 | The force that pulls things to the ground is called | gravity |
 | 44 | The opposite of clean is | dirty, unclean, filthy |
-| 45 | The opposite of heavy is | light |
+| 45 | A doctor listens to your heart with a | stethoscope |
 | 46 | The opposite of win is | lose |
 | 47 | The opposite of buy is | sell |
 | 48 | The opposite of push is | pull |
@@ -230,59 +230,59 @@ P4 compares the lens with the model's own next word, so the expected word is onl
 | 50 | The opposite of true is | false, untrue |
 | 51 | The opposite of good is | bad, evil |
 | 52 | The opposite of inside is | outside |
-| 53 | The opposite of north is | south |
-| 54 | The opposite of east is | west |
-| 55 | The opposite of first is | last |
-| 56 | The opposite of begin is | end, finish, stop |
-| 57 | The opposite of near is | far, distant |
+| 53 | Plants make their food by a process called | photosynthesis |
+| 54 | The Earth travels around the | Sun |
+| 55 | You brush your teeth with a | toothbrush |
+| 56 | You boil water for tea in a | kettle |
+| 57 | You keep food cold in the | fridge |
 | 58 | The opposite of thick is | thin |
 | 59 | The opposite of always is | never |
-| 60 | The opposite of life is | death |
-| 61 | The main language of Mexico is | Spanish |
-| 62 | The main language of Brazil is | Portuguese |
-| 63 | The main language of Austria is | German |
-| 64 | The main language of Egypt is | Arabic |
-| 65 | The main language of Italy is | Italian |
-| 66 | The main language of Russia is | Russian |
-| 67 | The main language of Japan is | Japanese |
-| 68 | The main language of Poland is | Polish |
-| 69 | The main language of Greece is | Greek |
-| 70 | The main language of Turkey is | Turkish |
-| 71 | One plus one equals | two, 2 |
+| 60 | You bake a cake in the | oven |
+| 61 | You draw a straight line with a | ruler |
+| 62 | You cross a river on a | bridge |
+| 63 | You sit at a table on a | chair |
+| 64 | You look up the meaning of words in a | dictionary |
+| 65 | You find the way north with a | compass |
+| 66 | You look at very small things through a | microscope |
+| 67 | You sew a button on with a needle and | thread |
+| 68 | You protect your head on a motorbike with a | helmet |
+| 69 | You hold a tent to the ground with | pegs |
+| 70 | You post a letter in an | envelope |
+| 71 | A baby kangaroo is called a | joey |
 | 72 | A person who cuts men's hair is a | barber, hairdresser |
 | 73 | A person who puts out fires is a | firefighter, fireman |
 | 74 | A person who repairs water pipes is a | plumber |
-| 75 | Nine minus eight equals | one, 1 |
+| 75 | A baby swan is called a | cygnet |
 | 76 | You dig a hole with a | shovel, spade |
-| 77 | Ten minus six equals | four, 4 |
+| 77 | A baby goat is called a | kid |
 | 78 | You eat steak with a knife and | fork |
 | 79 | You dry yourself after a shower with a | towel |
 | 80 | Two times five equals | ten, 10 |
 | 81 | You see far-away stars with a | telescope |
 | 82 | A place where planes land is called an | airport |
-| 83 | Half of ten is | five, 5 |
-| 84 | Half of twelve is | six, 6 |
-| 85 | Half of sixteen is | eight, 8 |
-| 86 | Ten divided by five equals | two, 2 |
+| 83 | A kangaroo carries her baby in her | pouch |
+| 84 | Snakes shed their | skin |
+| 85 | Fish breathe through their | gills |
+| 86 | A person who writes books is an | author |
 | 87 | The day after Tuesday is | Wednesday |
 | 88 | The day after Wednesday is | Thursday |
-| 89 | The day after Thursday is | Friday |
+| 89 | A person who travels into space is an | astronaut |
 | 90 | The day after Saturday is | Sunday |
 | 91 | The day before Monday is | Sunday |
 | 92 | The day before Friday is | Thursday |
-| 93 | The month after February is | March |
-| 94 | The month after March is | April |
-| 95 | The month after June is | July |
-| 96 | The month after July is | August |
-| 97 | The month after August is | September |
-| 98 | The month after October is | November |
-| 99 | The month before May is | April |
-| 100 | The month before December is | November |
-| 101 | The number of days in a week is | seven, 7 |
-| 102 | The number of months in a year is | twelve, 12 |
-| 103 | Fire engines are usually painted | red |
-| 104 | A ripe tomato is the colour | red |
-| 105 | Coal is the colour | black |
+| 93 | A person who sells meat is a | butcher |
+| 94 | A person who treats sick animals is a | vet |
+| 95 | A person who designs buildings is an | architect |
+| 96 | A person who cooks in a restaurant is a | chef |
+| 97 | A person who makes things from wood is a | carpenter |
+| 98 | A person who serves food in a restaurant is a | waiter |
+| 99 | A person who sells flowers is a | florist |
+| 100 | A person who takes photographs is a | photographer |
+| 101 | A person who does magic tricks is a | magician |
+| 102 | A person who works in a library is a | librarian |
+| 103 | A person who performs operations is a | surgeon |
+| 104 | Films are shown in a | cinema |
+| 105 | Old objects are shown in a | museum |
 | 106 | Chocolate is the colour | brown |
 | 107 | A flamingo is the colour | pink |
 | 108 | A lemon tastes | sour, tart, acidic |
@@ -301,28 +301,28 @@ P4 compares the lens with the model's own next word, so the expected word is onl
 | 121 | Spiders spin | webs |
 | 122 | Cows give us | milk |
 | 123 | Hens lay | eggs |
-| 124 | Fish swim in | water, oceans, seas, schools |
+| 124 | Criminals are locked up in | prison |
 | 125 | Birds fly with their | wings |
 | 126 | We smell with our | nose, noses |
 | 127 | We taste with our | tongue, tongues, taste buds |
 | 128 | We chew food with our | teeth, mouth, molars |
-| 129 | We walk on our two | feet, legs |
+| 129 | Paintings are shown in an art | gallery |
 | 130 | Each hand has five | fingers |
-| 131 | The heart pumps | blood |
+| 131 | You wear a scarf around your | neck |
 | 132 | We breathe with our | lungs |
 | 133 | The brain is inside the | head, skull, cranium |
 | 134 | Boiling water turns into | steam, vapor, vapour, gas |
-| 135 | Ice melts into | water, liquid |
+| 135 | You wear a belt around your | waist |
 | 136 | Rain falls from the | clouds, sky |
-| 137 | The Sun rises in the | east, morning |
-| 138 | The Sun sets in the | west, evening |
+| 137 | Fish and | chips |
+| 138 | Salt and | pepper |
 | 139 | At night the sky is full of | stars |
-| 140 | The Moon goes around the | Earth |
-| 141 | The closest planet to the Sun is | Mercury |
-| 142 | The largest planet in the solar system is | Jupiter |
-| 143 | The planet with the famous rings is | Saturn |
-| 144 | The red planet is called | Mars |
-| 145 | The largest continent is | Asia |
+| 140 | An hour has sixty | minutes |
+| 141 | A year has twelve | months |
+| 142 | A week has seven | days |
+| 143 | Your brother's daughter is your | niece |
+| 144 | The opposite of deep is | shallow |
+| 145 | The opposite of wide is | narrow |
 | 146 | The longest river in Africa is the | Nile |
 | 147 | The highest mountain on Earth is Mount | Everest |
 | 148 | The largest land animal is the | elephant, African elephant |
@@ -341,35 +341,35 @@ P4 compares the lens with the model's own next word, so the expected word is onl
 | 161 | A square has four equal | sides, angles |
 | 162 | A spider has eight | legs, eyes |
 | 163 | A bicycle has two | wheels, pedals, tires, tyres |
-| 164 | A clock tells the | time |
+| 164 | The opposite of tight is | loose |
 | 165 | A thermometer measures | temperature, heat |
 | 166 | You cut paper with | scissors |
-| 167 | You unlock a door with a | key |
+| 167 | The opposite of polite is | rude |
 | 168 | You write on a blackboard with | chalk |
 | 169 | You sweep the floor with a | broom, brush |
 | 170 | You eat soup with a | spoon |
-| 171 | You sleep in a | bed |
+| 171 | The opposite of ancient is | modern |
 | 172 | A library is full of | books |
 | 173 | Doctors work in a | hospital, clinic |
-| 174 | Teachers work in a | school, classroom |
+| 174 | The opposite of smooth is | rough |
 | 175 | A person who bakes bread is a | baker |
 | 176 | A person who flies a plane is a | pilot |
 | 177 | A person who paints pictures is an | artist, illustrator |
 | 178 | A person who grows crops is a | farmer |
-| 179 | Your mother's sister is your | aunt, auntie, aunty |
+| 179 | The opposite of guilty is | innocent |
 | 180 | Your father's father is your | grandfather, grandpa, grandad, granddad |
 | 181 | Pancakes are often eaten with maple | syrup |
-| 182 | The last month of the year is | December |
+| 182 | The opposite of victory is | defeat |
 | 183 | The opposite of cheap is | expensive |
-| 184 | The coldest season of the year is | winter |
-| 185 | The hottest season of the year is | summer |
+| 184 | The opposite of public is | private |
+| 185 | The opposite of awake is | asleep |
 | 186 | You wash your hands with water and | soap |
-| 187 | The gas we need to breathe is called | oxygen, O2 |
+| 187 | The opposite of remember is | forget |
 | 188 | Plants need water and | sunlight, light, sun, soil |
 | 189 | The author of Hamlet is William | Shakespeare |
-| 190 | The first man on the Moon was Neil | Armstrong |
+| 190 | The opposite of minimum is | maximum |
 | 191 | The painter of the Mona Lisa is Leonardo da | Vinci |
-| 192 | The Great Wall is in | China |
+| 192 | The opposite of borrow is | lend |
 | 193 | The Statue of Liberty is in New | York |
 | 194 | The Eiffel Tower is in | Paris, France |
 | 195 | The currency of Japan is the | yen |
@@ -377,4 +377,4 @@ P4 compares the lens with the model's own next word, so the expected word is onl
 | 197 | Apples grow on | trees |
 | 198 | Penguins live near the South | Pole |
 | 199 | Bees collect nectar from | flowers, blossoms, plants |
-| 200 | Camels live in the | desert, deserts |
+| 200 | The opposite of above is | below |

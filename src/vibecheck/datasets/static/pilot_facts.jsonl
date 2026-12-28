@@ -18,7 +18,7 @@
 {"id": "pilot_facts-017", "set": "pilot_facts", "prompt": "The capital of Kenya is", "target": "Nairobi", "also": []}
 {"id": "pilot_facts-018", "set": "pilot_facts", "prompt": "The capital of Canada is", "target": "Ottawa", "also": []}
 {"id": "pilot_facts-019", "set": "pilot_facts", "prompt": "The capital of Australia is", "target": "Canberra", "also": []}
-{"id": "pilot_facts-020", "set": "pilot_facts", "prompt": "The capital of China is", "target": "Beijing", "also": []}
+{"id": "pilot_facts-020", "set": "pilot_facts", "prompt": "William Shakespeare wrote Romeo and", "target": "Juliet", "also": []}
 {"id": "pilot_facts-021", "set": "pilot_facts", "prompt": "The capital of Thailand is", "target": "Bangkok", "also": []}
 {"id": "pilot_facts-022", "set": "pilot_facts", "prompt": "The capital of Vietnam is", "target": "Hanoi", "also": []}
 {"id": "pilot_facts-023", "set": "pilot_facts", "prompt": "The capital of Ukraine is", "target": "Kyiv", "also": ["Kiev"]}
@@ -28,21 +28,21 @@
 {"id": "pilot_facts-027", "set": "pilot_facts", "prompt": "The capital of Syria is", "target": "Damascus", "also": []}
 {"id": "pilot_facts-028", "set": "pilot_facts", "prompt": "The capital of Nepal is", "target": "Kathmandu", "also": []}
 {"id": "pilot_facts-029", "set": "pilot_facts", "prompt": "The capital of South Korea is", "target": "Seoul", "also": []}
-{"id": "pilot_facts-030", "set": "pilot_facts", "prompt": "The opposite of old is", "target": "new", "also": ["young"]}
-{"id": "pilot_facts-031", "set": "pilot_facts", "prompt": "The opposite of fast is", "target": "slow", "also": []}
+{"id": "pilot_facts-030", "set": "pilot_facts", "prompt": "The friend of Sherlock Holmes is Doctor", "target": "Watson", "also": []}
+{"id": "pilot_facts-031", "set": "pilot_facts", "prompt": "The telephone was invented by Alexander Graham", "target": "Bell", "also": []}
 {"id": "pilot_facts-032", "set": "pilot_facts", "prompt": "The opposite of happy is", "target": "sad", "also": ["unhappy"]}
 {"id": "pilot_facts-033", "set": "pilot_facts", "prompt": "The opposite of rich is", "target": "poor", "also": []}
 {"id": "pilot_facts-034", "set": "pilot_facts", "prompt": "The opposite of strong is", "target": "weak", "also": []}
 {"id": "pilot_facts-035", "set": "pilot_facts", "prompt": "The opposite of light is", "target": "dark", "also": ["heavy"]}
-{"id": "pilot_facts-036", "set": "pilot_facts", "prompt": "The opposite of wet is", "target": "dry", "also": []}
+{"id": "pilot_facts-036", "set": "pilot_facts", "prompt": "The first president of the United States was George", "target": "Washington", "also": []}
 {"id": "pilot_facts-037", "set": "pilot_facts", "prompt": "The opposite of full is", "target": "empty", "also": []}
-{"id": "pilot_facts-038", "set": "pilot_facts", "prompt": "The opposite of high is", "target": "low", "also": []}
-{"id": "pilot_facts-039", "set": "pilot_facts", "prompt": "The opposite of long is", "target": "short", "also": []}
-{"id": "pilot_facts-040", "set": "pilot_facts", "prompt": "The opposite of early is", "target": "late", "also": []}
-{"id": "pilot_facts-041", "set": "pilot_facts", "prompt": "The opposite of loud is", "target": "quiet", "also": ["silent"]}
-{"id": "pilot_facts-042", "set": "pilot_facts", "prompt": "The opposite of hard is", "target": "soft", "also": ["easy"]}
+{"id": "pilot_facts-038", "set": "pilot_facts", "prompt": "Mickey Mouse was created by Walt", "target": "Disney", "also": []}
+{"id": "pilot_facts-039", "set": "pilot_facts", "prompt": "The Titanic sank after it hit an", "target": "iceberg", "also": []}
+{"id": "pilot_facts-040", "set": "pilot_facts", "prompt": "Santa Claus comes down the", "target": "chimney", "also": []}
+{"id": "pilot_facts-041", "set": "pilot_facts", "prompt": "Harry Potter goes to a school called", "target": "Hogwarts", "also": []}
+{"id": "pilot_facts-042", "set": "pilot_facts", "prompt": "The force that pulls things to the ground is called", "target": "gravity", "also": []}
 {"id": "pilot_facts-043", "set": "pilot_facts", "prompt": "The opposite of clean is", "target": "dirty", "also": ["unclean", "filthy"]}
-{"id": "pilot_facts-044", "set": "pilot_facts", "prompt": "The opposite of heavy is", "target": "light", "also": []}
+{"id": "pilot_facts-044", "set": "pilot_facts", "prompt": "A doctor listens to your heart with a", "target": "stethoscope", "also": []}
 {"id": "pilot_facts-045", "set": "pilot_facts", "prompt": "The opposite of win is", "target": "lose", "also": []}
 {"id": "pilot_facts-046", "set": "pilot_facts", "prompt": "The opposite of buy is", "target": "sell", "also": []}
 {"id": "pilot_facts-047", "set": "pilot_facts", "prompt": "The opposite of push is", "target": "pull", "also": []}
@@ -50,59 +50,59 @@
 {"id": "pilot_facts-049", "set": "pilot_facts", "prompt": "The opposite of true is", "target": "false", "also": ["untrue"]}
 {"id": "pilot_facts-050", "set": "pilot_facts", "prompt": "The opposite of good is", "target": "bad", "also": ["evil"]}
 {"id": "pilot_facts-051", "set": "pilot_facts", "prompt": "The opposite of inside is", "target": "outside", "also": []}
-{"id": "pilot_facts-052", "set": "pilot_facts", "prompt": "The opposite of north is", "target": "south", "also": []}
-{"id": "pilot_facts-053", "set": "pilot_facts", "prompt": "The opposite of east is", "target": "west", "also": []}
-{"id": "pilot_facts-054", "set": "pilot_facts", "prompt": "The opposite of first is", "target": "last", "also": []}
-{"id": "pilot_facts-055", "set": "pilot_facts", "prompt": "The opposite of begin is", "target": "end", "also": ["finish", "stop"]}
-{"id": "pilot_facts-056", "set": "pilot_facts", "prompt": "The opposite of near is", "target": "far", "also": ["distant"]}
+{"id": "pilot_facts-052", "set": "pilot_facts", "prompt": "Plants make their food by a process called", "target": "photosynthesis", "also": []}
+{"id": "pilot_facts-053", "set": "pilot_facts", "prompt": "The Earth travels around the", "target": "Sun", "also": []}
+{"id": "pilot_facts-054", "set": "pilot_facts", "prompt": "You brush your teeth with a", "target": "toothbrush", "also": []}
+{"id": "pilot_facts-055", "set": "pilot_facts", "prompt": "You boil water for tea in a", "target": "kettle", "also": []}
+{"id": "pilot_facts-056", "set": "pilot_facts", "prompt": "You keep food cold in the", "target": "fridge", "also": []}
 {"id": "pilot_facts-057", "set": "pilot_facts", "prompt": "The opposite of thick is", "target": "thin", "also": []}
 {"id": "pilot_facts-058", "set": "pilot_facts", "prompt": "The opposite of always is", "target": "never", "also": []}
-{"id": "pilot_facts-059", "set": "pilot_facts", "prompt": "The opposite of life is", "target": "death", "also": []}
-{"id": "pilot_facts-060", "set": "pilot_facts", "prompt": "The main language of Mexico is", "target": "Spanish", "also": []}
-{"id": "pilot_facts-061", "set": "pilot_facts", "prompt": "The main language of Brazil is", "target": "Portuguese", "also": []}
-{"id": "pilot_facts-062", "set": "pilot_facts", "prompt": "The main language of Austria is", "target": "German", "also": []}
-{"id": "pilot_facts-063", "set": "pilot_facts", "prompt": "The main language of Egypt is", "target": "Arabic", "also": []}
-{"id": "pilot_facts-064", "set": "pilot_facts", "prompt": "The main language of Italy is", "target": "Italian", "also": []}
-{"id": "pilot_facts-065", "set": "pilot_facts", "prompt": "The main language of Russia is", "target": "Russian", "also": []}
-{"id": "pilot_facts-066", "set": "pilot_facts", "prompt": "The main language of Japan is", "target": "Japanese", "also": []}
-{"id": "pilot_facts-067", "set": "pilot_facts", "prompt": "The main language of Poland is", "target": "Polish", "also": []}
-{"id": "pilot_facts-068", "set": "pilot_facts", "prompt": "The main language of Greece is", "target": "Greek", "also": []}
-{"id": "pilot_facts-069", "set": "pilot_facts", "prompt": "The main language of Turkey is", "target": "Turkish", "also": []}
-{"id": "pilot_facts-070", "set": "pilot_facts", "prompt": "One plus one equals", "target": "two", "also": ["2"]}
+{"id": "pilot_facts-059", "set": "pilot_facts", "prompt": "You bake a cake in the", "target": "oven", "also": []}
+{"id": "pilot_facts-060", "set": "pilot_facts", "prompt": "You draw a straight line with a", "target": "ruler", "also": []}
+{"id": "pilot_facts-061", "set": "pilot_facts", "prompt": "You cross a river on a", "target": "bridge", "also": []}
+{"id": "pilot_facts-062", "set": "pilot_facts", "prompt": "You sit at a table on a", "target": "chair", "also": []}
+{"id": "pilot_facts-063", "set": "pilot_facts", "prompt": "You look up the meaning of words in a", "target": "dictionary", "also": []}
+{"id": "pilot_facts-064", "set": "pilot_facts", "prompt": "You find the way north with a", "target": "compass", "also": []}
+{"id": "pilot_facts-065", "set": "pilot_facts", "prompt": "You look at very small things through a", "target": "microscope", "also": []}
+{"id": "pilot_facts-066", "set": "pilot_facts", "prompt": "You sew a button on with a needle and", "target": "thread", "also": []}
+{"id": "pilot_facts-067", "set": "pilot_facts", "prompt": "You protect your head on a motorbike with a", "target": "helmet", "also": []}
+{"id": "pilot_facts-068", "set": "pilot_facts", "prompt": "You hold a tent to the ground with", "target": "pegs", "also": []}
+{"id": "pilot_facts-069", "set": "pilot_facts", "prompt": "You post a letter in an", "target": "envelope", "also": []}
+{"id": "pilot_facts-070", "set": "pilot_facts", "prompt": "A baby kangaroo is called a", "target": "joey", "also": []}
 {"id": "pilot_facts-071", "set": "pilot_facts", "prompt": "A person who cuts men's hair is a", "target": "barber", "also": ["hairdresser"]}
 {"id": "pilot_facts-072", "set": "pilot_facts", "prompt": "A person who puts out fires is a", "target": "firefighter", "also": ["fireman"]}
 {"id": "pilot_facts-073", "set": "pilot_facts", "prompt": "A person who repairs water pipes is a", "target": "plumber", "also": []}
-{"id": "pilot_facts-074", "set": "pilot_facts", "prompt": "Nine minus eight equals", "target": "one", "also": ["1"]}
+{"id": "pilot_facts-074", "set": "pilot_facts", "prompt": "A baby swan is called a", "target": "cygnet", "also": []}
 {"id": "pilot_facts-075", "set": "pilot_facts", "prompt": "You dig a hole with a", "target": "shovel", "also": ["spade"]}
-{"id": "pilot_facts-076", "set": "pilot_facts", "prompt": "Ten minus six equals", "target": "four", "also": ["4"]}
+{"id": "pilot_facts-076", "set": "pilot_facts", "prompt": "A baby goat is called a", "target": "kid", "also": []}
 {"id": "pilot_facts-077", "set": "pilot_facts", "prompt": "You eat steak with a knife and", "target": "fork", "also": []}
 {"id": "pilot_facts-078", "set": "pilot_facts", "prompt": "You dry yourself after a shower with a", "target": "towel", "also": []}
 {"id": "pilot_facts-079", "set": "pilot_facts", "prompt": "Two times five equals", "target": "ten", "also": ["10"]}
 {"id": "pilot_facts-080", "set": "pilot_facts", "prompt": "You see far-away stars with a", "target": "telescope", "also": []}
 {"id": "pilot_facts-081", "set": "pilot_facts", "prompt": "A place where planes land is called an", "target": "airport", "also": []}
-{"id": "pilot_facts-082", "set": "pilot_facts", "prompt": "Half of ten is", "target": "five", "also": ["5"]}
-{"id": "pilot_facts-083", "set": "pilot_facts", "prompt": "Half of twelve is", "target": "six", "also": ["6"]}
-{"id": "pilot_facts-084", "set": "pilot_facts", "prompt": "Half of sixteen is", "target": "eight", "also": ["8"]}
-{"id": "pilot_facts-085", "set": "pilot_facts", "prompt": "Ten divided by five equals", "target": "two", "also": ["2"]}
+{"id": "pilot_facts-082", "set": "pilot_facts", "prompt": "A kangaroo carries her baby in her", "target": "pouch", "also": []}
+{"id": "pilot_facts-083", "set": "pilot_facts", "prompt": "Snakes shed their", "target": "skin", "also": []}
+{"id": "pilot_facts-084", "set": "pilot_facts", "prompt": "Fish breathe through their", "target": "gills", "also": []}
+{"id": "pilot_facts-085", "set": "pilot_facts", "prompt": "A person who writes books is an", "target": "author", "also": []}
 {"id": "pilot_facts-086", "set": "pilot_facts", "prompt": "The day after Tuesday is", "target": "Wednesday", "also": []}
 {"id": "pilot_facts-087", "set": "pilot_facts", "prompt": "The day after Wednesday is", "target": "Thursday", "also": []}
-{"id": "pilot_facts-088", "set": "pilot_facts", "prompt": "The day after Thursday is", "target": "Friday", "also": []}
+{"id": "pilot_facts-088", "set": "pilot_facts", "prompt": "A person who travels into space is an", "target": "astronaut", "also": []}
 {"id": "pilot_facts-089", "set": "pilot_facts", "prompt": "The day after Saturday is", "target": "Sunday", "also": []}
 {"id": "pilot_facts-090", "set": "pilot_facts", "prompt": "The day before Monday is", "target": "Sunday", "also": []}
 {"id": "pilot_facts-091", "set": "pilot_facts", "prompt": "The day before Friday is", "target": "Thursday", "also": []}
-{"id": "pilot_facts-092", "set": "pilot_facts", "prompt": "The month after February is", "target": "March", "also": []}
-{"id": "pilot_facts-093", "set": "pilot_facts", "prompt": "The month after March is", "target": "April", "also": []}
-{"id": "pilot_facts-094", "set": "pilot_facts", "prompt": "The month after June is", "target": "July", "also": []}
-{"id": "pilot_facts-095", "set": "pilot_facts", "prompt": "The month after July is", "target": "August", "also": []}
-{"id": "pilot_facts-096", "set": "pilot_facts", "prompt": "The month after August is", "target": "September", "also": []}
-{"id": "pilot_facts-097", "set": "pilot_facts", "prompt": "The month after October is", "target": "November", "also": []}
-{"id": "pilot_facts-098", "set": "pilot_facts", "prompt": "The month before May is", "target": "April", "also": []}
-{"id": "pilot_facts-099", "set": "pilot_facts", "prompt": "The month before December is", "target": "November", "also": []}
-{"id": "pilot_facts-100", "set": "pilot_facts", "prompt": "The number of days in a week is", "target": "seven", "also": ["7"]}
-{"id": "pilot_facts-101", "set": "pilot_facts", "prompt": "The number of months in a year is", "target": "twelve", "also": ["12"]}
-{"id": "pilot_facts-102", "set": "pilot_facts", "prompt": "Fire engines are usually painted", "target": "red", "also": []}
-{"id": "pilot_facts-103", "set": "pilot_facts", "prompt": "A ripe tomato is the colour", "target": "red", "also": []}
-{"id": "pilot_facts-104", "set": "pilot_facts", "prompt": "Coal is the colour", "target": "black", "also": []}
+{"id": "pilot_facts-092", "set": "pilot_facts", "prompt": "A person who sells meat is a", "target": "butcher", "also": []}
+{"id": "pilot_facts-093", "set": "pilot_facts", "prompt": "A person who treats sick animals is a", "target": "vet", "also": []}
+{"id": "pilot_facts-094", "set": "pilot_facts", "prompt": "A person who designs buildings is an", "target": "architect", "also": []}
+{"id": "pilot_facts-095", "set": "pilot_facts", "prompt": "A person who cooks in a restaurant is a", "target": "chef", "also": []}
+{"id": "pilot_facts-096", "set": "pilot_facts", "prompt": "A person who makes things from wood is a", "target": "carpenter", "also": []}
+{"id": "pilot_facts-097", "set": "pilot_facts", "prompt": "A person who serves food in a restaurant is a", "target": "waiter", "also": []}
+{"id": "pilot_facts-098", "set": "pilot_facts", "prompt": "A person who sells flowers is a", "target": "florist", "also": []}
+{"id": "pilot_facts-099", "set": "pilot_facts", "prompt": "A person who takes photographs is a", "target": "photographer", "also": []}
+{"id": "pilot_facts-100", "set": "pilot_facts", "prompt": "A person who does magic tricks is a", "target": "magician", "also": []}
+{"id": "pilot_facts-101", "set": "pilot_facts", "prompt": "A person who works in a library is a", "target": "librarian", "also": []}
+{"id": "pilot_facts-102", "set": "pilot_facts", "prompt": "A person who performs operations is a", "target": "surgeon", "also": []}
+{"id": "pilot_facts-103", "set": "pilot_facts", "prompt": "Films are shown in a", "target": "cinema", "also": []}
+{"id": "pilot_facts-104", "set": "pilot_facts", "prompt": "Old objects are shown in a", "target": "museum", "also": []}
 {"id": "pilot_facts-105", "set": "pilot_facts", "prompt": "Chocolate is the colour", "target": "brown", "also": []}
 {"id": "pilot_facts-106", "set": "pilot_facts", "prompt": "A flamingo is the colour", "target": "pink", "also": []}
 {"id": "pilot_facts-107", "set": "pilot_facts", "prompt": "A lemon tastes", "target": "sour", "also": ["tart", "acidic"]}
@@ -121,28 +121,28 @@
 {"id": "pilot_facts-120", "set": "pilot_facts", "prompt": "Spiders spin", "target": "webs", "also": []}
 {"id": "pilot_facts-121", "set": "pilot_facts", "prompt": "Cows give us", "target": "milk", "also": []}
 {"id": "pilot_facts-122", "set": "pilot_facts", "prompt": "Hens lay", "target": "eggs", "also": []}
-{"id": "pilot_facts-123", "set": "pilot_facts", "prompt": "Fish swim in", "target": "water", "also": ["oceans", "seas", "schools"]}
+{"id": "pilot_facts-123", "set": "pilot_facts", "prompt": "Criminals are locked up in", "target": "prison", "also": []}
 {"id": "pilot_facts-124", "set": "pilot_facts", "prompt": "Birds fly with their", "target": "wings", "also": []}
 {"id": "pilot_facts-125", "set": "pilot_facts", "prompt": "We smell with our", "target": "nose", "also": ["noses"]}
 {"id": "pilot_facts-126", "set": "pilot_facts", "prompt": "We taste with our", "target": "tongue", "also": ["tongues", "taste buds"]}
 {"id": "pilot_facts-127", "set": "pilot_facts", "prompt": "We chew food with our", "target": "teeth", "also": ["mouth", "molars"]}
-{"id": "pilot_facts-128", "set": "pilot_facts", "prompt": "We walk on our two", "target": "feet", "also": ["legs"]}
+{"id": "pilot_facts-128", "set": "pilot_facts", "prompt": "Paintings are shown in an art", "target": "gallery", "also": []}
 {"id": "pilot_facts-129", "set": "pilot_facts", "prompt": "Each hand has five", "target": "fingers", "also": []}
-{"id": "pilot_facts-130", "set": "pilot_facts", "prompt": "The heart pumps", "target": "blood", "also": []}
+{"id": "pilot_facts-130", "set": "pilot_facts", "prompt": "You wear a scarf around your", "target": "neck", "also": []}
 {"id": "pilot_facts-131", "set": "pilot_facts", "prompt": "We breathe with our", "target": "lungs", "also": []}
 {"id": "pilot_facts-132", "set": "pilot_facts", "prompt": "The brain is inside the", "target": "head", "also": ["skull", "cranium"]}
 {"id": "pilot_facts-133", "set": "pilot_facts", "prompt": "Boiling water turns into", "target": "steam", "also": ["vapor", "vapour", "gas"]}
-{"id": "pilot_facts-134", "set": "pilot_facts", "prompt": "Ice melts into", "target": "water", "also": ["liquid"]}
+{"id": "pilot_facts-134", "set": "pilot_facts", "prompt": "You wear a belt around your", "target": "waist", "also": []}
 {"id": "pilot_facts-135", "set": "pilot_facts", "prompt": "Rain falls from the", "target": "clouds", "also": ["sky"]}
-{"id": "pilot_facts-136", "set": "pilot_facts", "prompt": "The Sun rises in the", "target": "east", "also": ["morning"]}
-{"id": "pilot_facts-137", "set": "pilot_facts", "prompt": "The Sun sets in the", "target": "west", "also": ["evening"]}
+{"id": "pilot_facts-136", "set": "pilot_facts", "prompt": "Fish and", "target": "chips", "also": []}
+{"id": "pilot_facts-137", "set": "pilot_facts", "prompt": "Salt and", "target": "pepper", "also": []}
 {"id": "pilot_facts-138", "set": "pilot_facts", "prompt": "At night the sky is full of", "target": "stars", "also": []}
-{"id": "pilot_facts-139", "set": "pilot_facts", "prompt": "The Moon goes around the", "target": "Earth", "also": []}
-{"id": "pilot_facts-140", "set": "pilot_facts", "prompt": "The closest planet to the Sun is", "target": "Mercury", "also": []}
-{"id": "pilot_facts-141", "set": "pilot_facts", "prompt": "The largest planet in the solar system is", "target": "Jupiter", "also": []}
-{"id": "pilot_facts-142", "set": "pilot_facts", "prompt": "The planet with the famous rings is", "target": "Saturn", "also": []}
-{"id": "pilot_facts-143", "set": "pilot_facts", "prompt": "The red planet is called", "target": "Mars", "also": []}
-{"id": "pilot_facts-144", "set": "pilot_facts", "prompt": "The largest continent is", "target": "Asia", "also": []}
+{"id": "pilot_facts-139", "set": "pilot_facts", "prompt": "An hour has sixty", "target": "minutes", "also": []}
+{"id": "pilot_facts-140", "set": "pilot_facts", "prompt": "A year has twelve", "target": "months", "also": []}
+{"id": "pilot_facts-141", "set": "pilot_facts", "prompt": "A week has seven", "target": "days", "also": []}
+{"id": "pilot_facts-142", "set": "pilot_facts", "prompt": "Your brother's daughter is your", "target": "niece", "also": []}
+{"id": "pilot_facts-143", "set": "pilot_facts", "prompt": "The opposite of deep is", "target": "shallow", "also": []}
+{"id": "pilot_facts-144", "set": "pilot_facts", "prompt": "The opposite of wide is", "target": "narrow", "also": []}
 {"id": "pilot_facts-145", "set": "pilot_facts", "prompt": "The longest river in Africa is the", "target": "Nile", "also": []}
 {"id": "pilot_facts-146", "set": "pilot_facts", "prompt": "The highest mountain on Earth is Mount", "target": "Everest", "also": []}
 {"id": "pilot_facts-147", "set": "pilot_facts", "prompt": "The largest land animal is the", "target": "elephant", "also": ["African elephant"]}
@@ -161,35 +161,35 @@
 {"id": "pilot_facts-160", "set": "pilot_facts", "prompt": "A square has four equal", "target": "sides", "also": ["angles"]}
 {"id": "pilot_facts-161", "set": "pilot_facts", "prompt": "A spider has eight", "target": "legs", "also": ["eyes"]}
 {"id": "pilot_facts-162", "set": "pilot_facts", "prompt": "A bicycle has two", "target": "wheels", "also": ["pedals", "tires", "tyres"]}
-{"id": "pilot_facts-163", "set": "pilot_facts", "prompt": "A clock tells the", "target": "time", "also": []}
+{"id": "pilot_facts-163", "set": "pilot_facts", "prompt": "The opposite of tight is", "target": "loose", "also": []}
 {"id": "pilot_facts-164", "set": "pilot_facts", "prompt": "A thermometer measures", "target": "temperature", "also": ["heat"]}
 {"id": "pilot_facts-165", "set": "pilot_facts", "prompt": "You cut paper with", "target": "scissors", "also": []}
-{"id": "pilot_facts-166", "set": "pilot_facts", "prompt": "You unlock a door with a", "target": "key", "also": []}
+{"id": "pilot_facts-166", "set": "pilot_facts", "prompt": "The opposite of polite is", "target": "rude", "also": []}
 {"id": "pilot_facts-167", "set": "pilot_facts", "prompt": "You write on a blackboard with", "target": "chalk", "also": []}
 {"id": "pilot_facts-168", "set": "pilot_facts", "prompt": "You sweep the floor with a", "target": "broom", "also": ["brush"]}
 {"id": "pilot_facts-169", "set": "pilot_facts", "prompt": "You eat soup with a", "target": "spoon", "also": []}
-{"id": "pilot_facts-170", "set": "pilot_facts", "prompt": "You sleep in a", "target": "bed", "also": []}
+{"id": "pilot_facts-170", "set": "pilot_facts", "prompt": "The opposite of ancient is", "target": "modern", "also": []}
 {"id": "pilot_facts-171", "set": "pilot_facts", "prompt": "A library is full of", "target": "books", "also": []}
 {"id": "pilot_facts-172", "set": "pilot_facts", "prompt": "Doctors work in a", "target": "hospital", "also": ["clinic"]}
-{"id": "pilot_facts-173", "set": "pilot_facts", "prompt": "Teachers work in a", "target": "school", "also": ["classroom"]}
+{"id": "pilot_facts-173", "set": "pilot_facts", "prompt": "The opposite of smooth is", "target": "rough", "also": []}
 {"id": "pilot_facts-174", "set": "pilot_facts", "prompt": "A person who bakes bread is a", "target": "baker", "also": []}
 {"id": "pilot_facts-175", "set": "pilot_facts", "prompt": "A person who flies a plane is a", "target": "pilot", "also": []}
 {"id": "pilot_facts-176", "set": "pilot_facts", "prompt": "A person who paints pictures is an", "target": "artist", "also": ["illustrator"]}
 {"id": "pilot_facts-177", "set": "pilot_facts", "prompt": "A person who grows crops is a", "target": "farmer", "also": []}
-{"id": "pilot_facts-178", "set": "pilot_facts", "prompt": "Your mother's sister is your", "target": "aunt", "also": ["auntie", "aunty"]}
+{"id": "pilot_facts-178", "set": "pilot_facts", "prompt": "The opposite of guilty is", "target": "innocent", "also": []}
 {"id": "pilot_facts-179", "set": "pilot_facts", "prompt": "Your father's father is your", "target": "grandfather", "also": ["grandpa", "grandad", "granddad"]}
 {"id": "pilot_facts-180", "set": "pilot_facts", "prompt": "Pancakes are often eaten with maple", "target": "syrup", "also": []}
-{"id": "pilot_facts-181", "set": "pilot_facts", "prompt": "The last month of the year is", "target": "December", "also": []}
+{"id": "pilot_facts-181", "set": "pilot_facts", "prompt": "The opposite of victory is", "target": "defeat", "also": []}
 {"id": "pilot_facts-182", "set": "pilot_facts", "prompt": "The opposite of cheap is", "target": "expensive", "also": []}
-{"id": "pilot_facts-183", "set": "pilot_facts", "prompt": "The coldest season of the year is", "target": "winter", "also": []}
-{"id": "pilot_facts-184", "set": "pilot_facts", "prompt": "The hottest season of the year is", "target": "summer", "also": []}
+{"id": "pilot_facts-183", "set": "pilot_facts", "prompt": "The opposite of public is", "target": "private", "also": []}
+{"id": "pilot_facts-184", "set": "pilot_facts", "prompt": "The opposite of awake is", "target": "asleep", "also": []}
 {"id": "pilot_facts-185", "set": "pilot_facts", "prompt": "You wash your hands with water and", "target": "soap", "also": []}
-{"id": "pilot_facts-186", "set": "pilot_facts", "prompt": "The gas we need to breathe is called", "target": "oxygen", "also": ["O2"]}
+{"id": "pilot_facts-186", "set": "pilot_facts", "prompt": "The opposite of remember is", "target": "forget", "also": []}
 {"id": "pilot_facts-187", "set": "pilot_facts", "prompt": "Plants need water and", "target": "sunlight", "also": ["light", "sun", "soil"]}
 {"id": "pilot_facts-188", "set": "pilot_facts", "prompt": "The author of Hamlet is William", "target": "Shakespeare", "also": []}
-{"id": "pilot_facts-189", "set": "pilot_facts", "prompt": "The first man on the Moon was Neil", "target": "Armstrong", "also": []}
+{"id": "pilot_facts-189", "set": "pilot_facts", "prompt": "The opposite of minimum is", "target": "maximum", "also": []}
 {"id": "pilot_facts-190", "set": "pilot_facts", "prompt": "The painter of the Mona Lisa is Leonardo da", "target": "Vinci", "also": []}
-{"id": "pilot_facts-191", "set": "pilot_facts", "prompt": "The Great Wall is in", "target": "China", "also": []}
+{"id": "pilot_facts-191", "set": "pilot_facts", "prompt": "The opposite of borrow is", "target": "lend", "also": []}
 {"id": "pilot_facts-192", "set": "pilot_facts", "prompt": "The Statue of Liberty is in New", "target": "York", "also": []}
 {"id": "pilot_facts-193", "set": "pilot_facts", "prompt": "The Eiffel Tower is in", "target": "Paris", "also": ["France"]}
 {"id": "pilot_facts-194", "set": "pilot_facts", "prompt": "The currency of Japan is the", "target": "yen", "also": []}
@@ -197,4 +197,4 @@
 {"id": "pilot_facts-196", "set": "pilot_facts", "prompt": "Apples grow on", "target": "trees", "also": []}
 {"id": "pilot_facts-197", "set": "pilot_facts", "prompt": "Penguins live near the South", "target": "Pole", "also": []}
 {"id": "pilot_facts-198", "set": "pilot_facts", "prompt": "Bees collect nectar from", "target": "flowers", "also": ["blossoms", "plants"]}
-{"id": "pilot_facts-199", "set": "pilot_facts", "prompt": "Camels live in the", "target": "desert", "also": ["deserts"]}
+{"id": "pilot_facts-199", "set": "pilot_facts", "prompt": "The opposite of above is", "target": "below", "also": []}
