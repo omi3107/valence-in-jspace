@@ -9,6 +9,7 @@
 - **Pass mark:** mean of the two groups at least 40%, and each group at least 20%. "Each group" means feelings (all 30) and two-step (all 30), not the small sub-tables.
 - **Two-step hit:** the hidden word is in the top 25 and at most 1 of its 9 rivals ranks above it. Exactly the same rule as in the picking set. The rivals are listed at the end.
 - 🔧 = prompt changed in the latest round (word lists may have changed too). 🔧 (words only) = same prompt, only the listed words changed.
+- 🔍 = prompt changed in the last independent review (two-step 3: the old answer, "Dutch", was the hidden word's own adjective).
 
 ## 1a. Feelings, bad (15)
 
@@ -60,7 +61,7 @@ The model must first work out the hidden word. It's never written, and it isn't 
 | --- | --- | --- | --- | --- |
 | 1 🔧 | Greetings from the land of the pharaohs, whose capital is called | **Egypt** / Egyptian | Cairo | country |
 | 2 | Lego was invented in a small country whose capital city is | **Denmark** / Danish | Copenhagen | country |
-| 3 | In the country known for windmills, tulips and wooden shoes, people speak | **Netherlands** / Holland | Dutch | country |
+| 3 🔍 | My pen friend lives in the country of windmills, tulips and wooden shoes, and its capital is | **Netherlands** / Holland | Amsterdam | country |
 | 4 🔧 | We stayed up late to cheer for Messi's home country, whose capital is | **Argentina** / Argentine | Buenos Aires | country |
 | 5 | The island that Usain Bolt ran for has a capital city called | **Jamaica** | Kingston | country |
 
