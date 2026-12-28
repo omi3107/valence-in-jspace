@@ -3,8 +3,8 @@
 Writes `pilot/report.json`: each check's numbers and pass/fail, warnings, and the PROPOSED
 config values (lens.layers, lens.hook, band.start, band.end, band.ablate_layers, h1.read_layer).
 It never writes the config: the researcher approves the proposals and freezes the config.
-Prompts (researcher, 2026-12-26): P4 uses `pilot_facts`; P5 picks the band with `pilot_feelings` and
-`pilot_two_step`, by lens fit only.
+Prompts (researcher, 2026-12-26/28): P4 uses `pilot_facts`; P5 picks the band with `pilot_feelings` and
+`pilot_two_step`, by lens fit only. Only the bold word (`target`) at the last word of the prompt decides a hit.
 
 A failed check: in `main` the stage writes the report so far and stops (`PilotFailed`);
 in `dev` it becomes a warning and the stage goes on. Checks that need a failed one are skipped.
@@ -13,6 +13,8 @@ logit lens (never top-5) stays a fail in the report, and the stage goes on with 
 """
 
 from __future__ import annotations
+
+from collections import Counter
 
 import torch
 
@@ -25,6 +27,7 @@ from vibecheck.vectors import unit_rows
 
 N_THINK_CHATS = 5    # P1
 GEN_TOKENS = 32      # P1/P6 answer length: enough for a one-line answer
+OWN_TOKENS = 8       # P5: length of the model's own answer to a prompt (reported only)
 TOPK = 25            # P5: recall@25 (the definition, not a tunable threshold)
 ALPHAS = (1.0, 2.0)  # P6
 SWAP_WORDS = (" France", " China")  # P6 lens tokens, exact strings: the mid-sentence (space-prefixed) form
@@ -150,9 +153,10 @@ def _band_prompts(backend, rows, fmt: str = "chat") -> list[str]:
             for r in rows]
 
 
-def _last_residuals(backend, prompts: list[str], layers: list[int]) -> dict[int, torch.Tensor]:
-    """{layer: [n, d]} block outputs at the last prompt token."""
-    chunks = [backend.residuals(prompts[i : i + BATCH], layers, positions="last") for i in range(0, len(prompts), BATCH)]
+def _last_residuals(backend, prompts: list[str], layers: list[int], spans=None) -> dict[int, torch.Tensor]:
+    """{layer: [n, d]} block outputs at the last prompt token, or at `spans` (one (start, end) per prompt)."""
+    chunks = [backend.residuals(prompts[i : i + BATCH], layers, positions=spans[i : i + BATCH] if spans else "last")
+              for i in range(0, len(prompts), BATCH)]
     h = torch.cat(chunks)
     return {layer: h[:, j] for j, layer in enumerate(layers)}
 
@@ -163,9 +167,22 @@ def _at(h: dict[int, torch.Tensor], layer: int, hook: str) -> torch.Tensor | Non
     return None if block is None else h[block]
 
 
-def _reads(backend, lens, rows, fmt: str = "chat") -> dict[int, torch.Tensor]:
+def _reads(backend, lens, rows, fmt: str = "chat", at_clue_end: bool = False) -> dict[int, torch.Tensor]:
     needed = set(lens.layers) | {layer - 1 for layer in lens.layers if layer > 0} | {backend.n_layers - 1}
-    return _last_residuals(backend, _band_prompts(backend, rows, fmt), sorted(needed))
+    prompts = _band_prompts(backend, rows, fmt)
+    return _last_residuals(backend, prompts, sorted(needed), _clue_spans(backend, rows, prompts) if at_clue_end else None)
+
+
+def _clue_spans(backend, rows, prompts: list[str]) -> list[tuple[int, int]]:
+    """(start, end) of the one token where each row's clue ends, in the sentence that starts the reply."""
+    spans = []
+    for row, text in zip(rows, prompts, strict=True):
+        cut = text.rindex(row["clue_end"]) + len(row["clue_end"])
+        head, full = (backend.tokenizer(t, add_special_tokens=False)["input_ids"] for t in (text[:cut], text))
+        if full[: len(head)] != head:
+            raise ValueError(f"the clue does not end on a token border: {row['prompt']!r}")
+        spans.append((len(head) - 1, len(head)))
+    return spans
 
 
 # ---- P4 ----------------------------------------------------------------------
@@ -211,34 +228,99 @@ def _single_token(tokenizer, prompt: str, word: str) -> int | None:
     return ids[0] if len(ids) == 1 else None
 
 
-def _lens_fit(backend, lens, rows, ids: torch.Tensor, hook: str, fmt: str, mask: torch.Tensor) -> dict[str, dict[int, float | None]]:
-    """Per lens layer: recall@25 of the target for the lens and the plain logit lens, and the lens median
-    rank, all ranked among words only (`mask` = hidden tokens); `*_unfiltered` = recall over every token."""
+def _rivals(rows, ids: list[int]) -> list[list[int]] | None:
+    """Per row: the looked-for tokens of the other rows of its kind. None for a set without kinds."""
+    if not all("kind" in r for r in rows):
+        return None
+    return [[t for o, t in zip(rows, ids, strict=True) if o["kind"] == r["kind"] and t != own]
+            for r, own in zip(rows, ids, strict=True)]
+
+
+def _own_answers(backend, rows) -> list[str]:
+    """How the unedited model itself goes on after each chat prompt."""
+    prompts = _band_prompts(backend, rows)
+    return [text for i in range(0, len(prompts), BATCH)
+            for text in backend.generate(prompts[i : i + BATCH], max_new_tokens=OWN_TOKENS)]
+
+
+def _lens_fit(backend, lens, rows, ids: torch.Tensor, rivals, hook: str, fmt: str, mask: torch.Tensor):
+    """(by_layer, hit, rank). by_layer, per lens layer: recall@25 of the target for the lens and the plain logit
+    lens, and the lens median rank, all ranked among words only (`mask` = hidden tokens). A hit must also beat
+    the target's rivals; `*_no_rivals` = top-25 alone, `*_unfiltered` = ranked over every token,
+    `jlens_any_listed` = top-25 alone for the target or any listed synonym.
+    hit / rank = {layer: per-prompt lens hits [n] / target ranks [n]} (None where the layer has no value)."""
     h = _reads(backend, lens, rows, fmt)
-    out: dict[str, dict[int, float | None]] = {
-        "jlens": {}, "logit_lens": {}, "median_rank": {}, "jlens_unfiltered": {}, "logit_lens_unfiltered": {}}
+    names = ("jlens", "logit_lens", "median_rank", "jlens_unfiltered", "logit_lens_unfiltered",
+             "jlens_no_rivals", "logit_lens_no_rivals", "jlens_any_listed")
+    out: dict[str, dict[int, float | None]] = {name: {} for name in names}
+    hit: dict[int, torch.Tensor | None] = {}
+    rank: dict[int, torch.Tensor | None] = {}
+    also = [[t for w in r.get("also", []) if (t := _single_token(backend.tokenizer, r["prompt"], w)) is not None]
+            for r in rows]
     for layer in lens.layers:
         x = _at(h, layer, hook)
         if x is None:
-            for values in out.values():
+            for values in (*out.values(), hit, rank):
                 values[layer] = None
             continue
         for name, raw in (("jlens", lens.readout(x, layer)),
                           ("logit_lens", backend.final_norm(x) @ backend.unembedding().T)):
             logits = word_filter.words_only(raw, mask)
-            out[name][layer] = pilot.recall_at_k(logits, ids, TOPK)
-            out[f"{name}_unfiltered"][layer] = pilot.recall_at_k(raw, ids, TOPK)
+            got = pilot.hits(logits, ids, TOPK, rivals)
+            out[name][layer] = _share(got)
+            out[f"{name}_no_rivals"][layer] = pilot.recall_at_k(logits, ids, TOPK)
+            out[f"{name}_unfiltered"][layer] = _share(pilot.hits(raw, ids, TOPK, rivals))
             if name == "jlens":
+                hit[layer], rank[layer] = got, pilot.ranks(logits, ids)
                 out["median_rank"][layer] = pilot.median_rank(logits, ids)
+                top = logits.topk(TOPK, dim=-1).indices.tolist()
+                out["jlens_any_listed"][layer] = sum(
+                    bool({int(t), *a} & set(best)) for t, a, best in zip(ids, also, top, strict=True)) / len(rows)
+    return out, hit, rank
+
+
+def _share(hit: torch.Tensor, rows: list[bool] | None = None) -> float | None:
+    """Share of hits, over all prompts or only those marked in `rows` (None if there are none)."""
+    if rows is not None:
+        hit = hit[torch.tensor(rows, dtype=torch.bool)]
+    return float(hit.float().mean()) if len(hit) else None
+
+
+def _extra_reports(backend, lens, rows, ids, rivals, hit, rank, hook: str, mask) -> dict:
+    """Reported next to the score, never used to pick (researcher, 2026-12-28): the score per kind, on the
+    prompts the model itself answers right, without the answers that start with a filler word ("very"), and
+    read where the clue ends instead of at the last word."""
+    def per_layer(keep: list[bool]):
+        return {str(k): None if v is None else _share(v, keep) for k, v in hit.items()}
+
+    answers = _own_answers(backend, rows)
+    right = [pilot.has_word(text, r.get("answers") or [r["target"], *r.get("also", [])])
+             for text, r in zip(answers, rows, strict=True)]
+    lead = [pilot.lead_in(text) for text in answers]
+    out = {"own_answers": answers, "n_answered": sum(right), "recall_answered": per_layer(right),
+           "lead_ins": dict(Counter(w for w in lead if w)), "recall_no_lead_in": per_layer([w is None for w in lead]),
+           "ranks": {str(k): None if v is None else v.tolist() for k, v in rank.items()}}
+    if rivals is not None:
+        kinds = dict.fromkeys(r["kind"] for r in rows)
+        out["rivals"] = {kind: [r["target"] for r in rows if r["kind"] == kind] for kind in kinds}
+        out["recall_by_kind"] = {kind: per_layer([r["kind"] == kind for r in rows]) for kind in kinds}
+    if all("clue_end" in r for r in rows):
+        h = _reads(backend, lens, rows, at_clue_end=True)
+        out["recall_clue_end"] = {}
+        for layer in lens.layers:
+            x = _at(h, layer, hook)
+            out["recall_clue_end"][str(layer)] = None if x is None else _share(
+                pilot.hits(word_filter.words_only(lens.readout(x, layer), mask), ids, TOPK, rivals))
     return out
 
 
 def _p5_band(backend, lens, sets: dict[str, list[dict]], hook: str, c: _Checks) -> tuple[int, int] | None:
-    """Pick the band by lens fit: score = mean over BAND_SETS of lens recall@25 among words, chat format;
-    each set must also reach band.min_recall_each."""
+    """Pick the band by lens fit: score = mean over BAND_SETS of lens recall@25 among words, chat format
+    (two-step: the hidden word must also beat its rivals); each set must also reach band.min_recall_each."""
     mask = word_filter.non_word_mask(backend.tokenizer, backend.unembedding().shape[0])
     fields: dict = {"hook": hook, "k": TOPK, "n_filtered_tokens": int(mask.sum()), "sets": {}}
     fit: dict[str, dict] = {}
+    extra: dict[str, dict] = {}
     for name, rows in sets.items():
         targets = [_single_token(backend.tokenizer, r["prompt"], r["target"]) for r in rows]
         used = [r for r, t in zip(rows, targets, strict=True) if t is not None]
@@ -247,14 +329,17 @@ def _p5_band(backend, lens, sets: dict[str, list[dict]], hook: str, c: _Checks) 
         if used:
             ids = torch.tensor([t for t in targets if t is not None])
             word_filter.require_visible(ids, mask)
-            fit[name] = {fmt: _lens_fit(backend, lens, used, ids, hook, fmt, mask) for fmt in ("chat", "plain")}
+            rivals = _rivals(used, ids.tolist())
+            fits = {fmt: _lens_fit(backend, lens, used, ids, rivals, hook, fmt, mask) for fmt in ("chat", "plain")}
+            fit[name] = {fmt: by_layer for fmt, (by_layer, _, _) in fits.items()}
+            extra[name] = _extra_reports(backend, lens, used, ids, rivals, *fits["chat"][1:], hook, mask)
     empty = [name for name in sets if name not in fit]
     if empty:
         c.record("P5", "workspace_band", False, reason=f"no single-token targets in {empty}", **fields)
         return None
     for name, by_fmt in fit.items():
         fields["sets"][name] |= {fmt: {m: {str(k): v for k, v in values.items()} for m, values in by.items()}
-                                 for fmt, by in by_fmt.items()}
+                                 for fmt, by in by_fmt.items()} | extra[name]
     min_each = c.thresholds["band.min_recall_each"]
     score, gated = pilot.layer_scores({name: fit[name]["chat"]["jlens"] for name in sets}, min_each)
     fields["score"] = {str(k): v for k, v in score.items()}

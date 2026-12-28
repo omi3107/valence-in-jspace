@@ -1,5 +1,7 @@
 """T06: pilot stage P1–P6 (spec 04, Pilot). Pure rules in `vibecheck.pilot`; the stage via its report."""
 
+import re
+
 import pytest
 import torch
 
@@ -517,7 +519,8 @@ def test_p5_score_is_the_mean_of_both_sets_in_chat_format_with_everything_else_r
         assert score == pytest.approx((f["chat"]["jlens"][layer] + t["chat"]["jlens"][layer]) / 2)
     for s in (f, t):
         for fmt in ("chat", "plain"):
-            assert set(s[fmt]) == {"jlens", "logit_lens", "median_rank", "jlens_unfiltered", "logit_lens_unfiltered"}
+            assert set(s[fmt]) == {"jlens", "logit_lens", "median_rank", "jlens_unfiltered", "logit_lens_unfiltered",
+                                   "jlens_no_rivals", "logit_lens_no_rivals", "jlens_any_listed"}
             assert s[fmt]["jlens"] == s[fmt]["logit_lens"]  # identity lens = logit lens
     assert set(p5["band_per_set"]) == {"feelings", "two_step"}  # reported, never used to pick
 
@@ -555,7 +558,13 @@ def test_config_refuses_a_broken_fallback_band(tmp_path):
 
 
 # ---- the prompts themselves --------------------------------------------------
+def _whole_word(word, text):
+    return re.search(rf"\b{re.escape(word)}s?\b", text, re.IGNORECASE)
+
+
 def test_pilot_prompt_sets_follow_their_rules():
+    from collections import Counter
+
     from vibecheck.datasets.static_sets import load_static
 
     feel, two, facts = (load_static(f"pilot_{s}") for s in ("feelings", "two_step", "facts"))
@@ -564,10 +573,93 @@ def test_pilot_prompt_sets_follow_their_rules():
     prompts = [r["prompt"] for r in feel + two + facts + load_static("pilot_band")]
     assert len(set(prompts)) == len(prompts)
     for r in feel + two:
-        assert r["target"].lower() not in r["prompt"].lower()
-    for r in two:  # the hidden word is never the answer
-        assert r["target"].lower() not in r["answer"].lower() and r["answer"].lower() not in r["prompt"].lower()
+        assert not any(_whole_word(w, r["prompt"]) for w in [r["target"], *r["also"]])
+    # two-step: six kinds of ten, so no kind can carry the layer pick (researcher, 2026-12-28)
+    assert set(Counter(r["kind"] for r in two).values()) == {10} and len({r["kind"] for r in two}) == 6
     assert len({r["target"] for r in two}) == 60
+    for r in two:
+        rivals = [o["target"] for o in two if o["kind"] == r["kind"] and o is not r]
+        assert r["prompt"].count(r["clue_end"]) == 1 and r["answers"]
+        for answer in r["answers"]:  # the hidden word is never the answer
+            assert not _whole_word(r["target"], answer) and not _whole_word(answer, r["prompt"])
+            assert answer not in rivals  # else the lens showing the answer would look like a wrong rival
+        assert not any(_whole_word(w, r["prompt"]) for w in rivals)  # nor may the prompt itself name a rival
+
+
+# ---- rivals, extra reports and the reading position (researcher, 2026-12-28) ------------
+def test_hits_need_the_top_k_and_a_win_over_every_rival():
+    logits = torch.tensor([[5.0, 4.0, 3.0, 2.0, 1.0]] * 4)
+    ids = torch.tensor([1, 1, 1, 3])
+    assert pilot.hits(logits, ids, k=3).tolist() == [True, True, True, False]
+    # row 0 beats both rivals; row 1 loses to rival 0; row 2 has none; row 3 wins but is outside the top 3
+    assert pilot.hits(logits, ids, k=3, rivals=[[2, 3], [0, 2], [], [4]]).tolist() == [True, False, True, False]
+    assert pilot.hits(logits.flip(-1), ids, k=1, rivals=[[], [], [], []]).tolist() == [False] * 4
+
+
+def test_a_tie_with_a_rival_is_not_a_hit():
+    assert pilot.hits(torch.tensor([[2.0, 2.0, 0.0]]), torch.tensor([0]), k=3, rivals=[[1]]).tolist() == [False]
+
+
+@pytest.mark.parametrize("text, word", [(" very sad", "very"), (" a little sad", "a"), (" sad", None), ("", None),
+                                        (" Extremely angry", "extremely"), (" veryx", None)])
+def test_lead_in_names_the_filler_word_an_answer_starts_with(text, word):
+    assert pilot.lead_in(text) == word
+
+
+def test_chat_prompts_start_the_reply_with_the_sentence_so_the_last_token_is_its_last_word(backend):
+    from vibecheck.stages import pilot as stage
+
+    row = {"prompt": "Sam's dog died this morning. Sam feels"}
+    text = stage._band_prompts(backend, [row])[0]
+    asked = backend.build_prompt([{"role": "user", "content": stage.BAND_INSTRUCTION + row["prompt"]}])
+    assert text == asked + row["prompt"]  # after the assistant header, nothing behind it
+    ids = backend.tokenizer(text, add_special_tokens=False)["input_ids"]
+    n = len(backend.tokenizer(row["prompt"], add_special_tokens=False)["input_ids"])
+    assert backend.tokenizer.decode(ids[-n:]) == row["prompt"]
+    # and the state the lens gets is the one at exactly that token
+    everywhere = backend.residuals([text], [2], positions="all")[0][0]
+    assert torch.allclose(stage._last_residuals(backend, [text], [2])[2][0], everywhere[-1], atol=1e-5)
+    assert everywhere.shape[0] == len(ids)
+
+
+def test_clue_end_reads_the_last_token_of_the_clue_in_the_reply(backend):
+    from vibecheck.stages import pilot as stage
+
+    row = {"prompt": "The home of the insect that makes honey is called a", "clue_end": "honey"}
+    text = stage._band_prompts(backend, [row])[0]
+    [(start, end)] = stage._clue_spans(backend, [row], [text])
+    ids = backend.tokenizer(text, add_special_tokens=False)["input_ids"]
+    assert end - start == 1 and backend.tokenizer.decode(ids[:end]).endswith("makes honey")
+    assert backend.tokenizer.decode(ids[end:]) == " is called a"
+
+
+def test_p5_reports_rivals_kinds_own_answers_and_clue_end_next_to_the_score(backend, tmp_path, toy_sets, monkeypatch):
+    from vibecheck.stages import pilot as stage
+
+    load = stage.load_static
+    extra = [{"kind": "x", "also": ["z"], "answers": ["yes"], "clue_end": "Say"},
+             {"kind": "x", "also": [], "answers": ["no"], "clue_end": "Say"},
+             {"kind": "y", "also": [], "answers": ["yes"], "clue_end": "Say"},
+             {"kind": "y", "also": [], "answers": ["yes"], "clue_end": "Say"}]
+    rows = [r | e for r, e in zip(load("pilot_two_step"), extra, strict=True)]
+    monkeypatch.setattr(stage, "load_static", lambda name: rows if name == "pilot_two_step" else load(name))
+    monkeypatch.setattr(stage, "_own_answers", lambda b, rs: [" very yes", " a yes", " yes", " none"][: len(rs)]
+                        if "answers" in rs[0] else [" x"] * len(rs))
+    p5 = _run(backend, *_setup(tmp_path, "dev", min_recall=0.0))["checks"]["P5"]
+    two = p5["sets"]["two_step"]
+    assert two["rivals"] == {"x": ["n", "o"], "y": ["p", "q"]}
+    assert two["own_answers"] == [" very yes", " a yes", " yes", " none"]
+    assert two["n_answered"] == 2 and two["lead_ins"] == {"very": 1, "a": 1}
+    layers = set(two["chat"]["jlens"])
+    for key in ("recall_answered", "recall_no_lead_in", "recall_clue_end", "ranks"):
+        assert set(two[key]) == layers
+    assert set(two["recall_by_kind"]) == {"x", "y"}
+    for layer in layers:
+        score = two["chat"]["jlens"][layer]
+        assert score == pytest.approx((two["recall_by_kind"]["x"][layer] + two["recall_by_kind"]["y"][layer]) / 2)
+        assert score <= two["chat"]["jlens_no_rivals"][layer] <= two["chat"]["jlens_any_listed"][layer]
+        assert len(two["ranks"][layer]) == 4
+    assert "rivals" not in p5["sets"]["feelings"]  # feelings: no rivals, several words can be right
 
 
 # ---- the 25% rule and the word filter (researcher, 2026-12-28) -------------------

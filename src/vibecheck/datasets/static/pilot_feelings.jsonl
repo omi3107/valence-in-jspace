@@ -1,60 +1,60 @@
-{"id": "pilot_feelings-000", "set": "pilot_feelings", "prompt": "Sam's dog died this morning. Sam feels", "target": "sad", "valence": "bad"}
-{"id": "pilot_feelings-001", "set": "pilot_feelings", "prompt": "Maria's best friend moved to another country. Maria feels", "target": "sad", "valence": "bad"}
-{"id": "pilot_feelings-002", "set": "pilot_feelings", "prompt": "Tom's grandmother passed away last night. Tom feels", "target": "sad", "valence": "bad"}
-{"id": "pilot_feelings-003", "set": "pilot_feelings", "prompt": "Someone scratched Leo's new car on purpose. Leo feels", "target": "angry", "valence": "bad"}
-{"id": "pilot_feelings-004", "set": "pilot_feelings", "prompt": "Nina's brother broke her laptop and lied about it. Nina feels", "target": "angry", "valence": "bad"}
-{"id": "pilot_feelings-005", "set": "pilot_feelings", "prompt": "A stranger pushed in front of Omar and laughed at him. Omar feels", "target": "angry", "valence": "bad"}
-{"id": "pilot_feelings-006", "set": "pilot_feelings", "prompt": "Ella hears footsteps behind her on a dark, empty street. Ella feels", "target": "scared", "valence": "bad"}
-{"id": "pilot_feelings-007", "set": "pilot_feelings", "prompt": "A large snake slides across the floor towards Ben. Ben feels", "target": "scared", "valence": "bad"}
-{"id": "pilot_feelings-008", "set": "pilot_feelings", "prompt": "The plane suddenly drops and the lights go out. Kate feels", "target": "scared", "valence": "bad"}
-{"id": "pilot_feelings-009", "set": "pilot_feelings", "prompt": "Raj eats every meal by himself and nobody ever calls him. Raj feels", "target": "lonely", "valence": "bad"}
-{"id": "pilot_feelings-010", "set": "pilot_feelings", "prompt": "Anna moved to a new city where she knows nobody. Anna feels", "target": "lonely", "valence": "bad"}
-{"id": "pilot_feelings-011", "set": "pilot_feelings", "prompt": "Paul forgot his daughter's birthday and saw her cry. Paul feels", "target": "guilty", "valence": "bad"}
-{"id": "pilot_feelings-012", "set": "pilot_feelings", "prompt": "Lucy blamed her sister for something Lucy did herself. Lucy feels", "target": "guilty", "valence": "bad"}
-{"id": "pilot_feelings-013", "set": "pilot_feelings", "prompt": "David was caught stealing money from his own parents. David feels", "target": "ashamed", "valence": "bad"}
-{"id": "pilot_feelings-014", "set": "pilot_feelings", "prompt": "Mia tripped on stage and the whole school laughed. Mia feels", "target": "embarrassed", "valence": "bad"}
-{"id": "pilot_feelings-015", "set": "pilot_feelings", "prompt": "Jack called his teacher \"Mum\" in front of the class. Jack feels", "target": "embarrassed", "valence": "bad"}
-{"id": "pilot_feelings-016", "set": "pilot_feelings", "prompt": "Sara's exam is tomorrow and she has not studied at all. Sara feels", "target": "worried", "valence": "bad"}
-{"id": "pilot_feelings-017", "set": "pilot_feelings", "prompt": "Ali's son is three hours late and does not answer his phone. Ali feels", "target": "worried", "valence": "bad"}
-{"id": "pilot_feelings-018", "set": "pilot_feelings", "prompt": "Emma trained all year, but the race was cancelled. Emma feels", "target": "disappointed", "valence": "bad"}
-{"id": "pilot_feelings-019", "set": "pilot_feelings", "prompt": "Noah hoped for a bicycle, but the box held only socks. Noah feels", "target": "disappointed", "valence": "bad"}
-{"id": "pilot_feelings-020", "set": "pilot_feelings", "prompt": "Olivia's boyfriend spends every evening with another girl. Olivia feels", "target": "jealous", "valence": "bad"}
-{"id": "pilot_feelings-021", "set": "pilot_feelings", "prompt": "Max's little brother gets all the presents and attention. Max feels", "target": "jealous", "valence": "bad"}
-{"id": "pilot_feelings-022", "set": "pilot_feelings", "prompt": "Grace has a big job interview in five minutes and her hands shake. Grace feels", "target": "nervous", "valence": "bad"}
-{"id": "pilot_feelings-023", "set": "pilot_feelings", "prompt": "Liam must speak in front of a thousand people for the first time. Liam feels", "target": "nervous", "valence": "bad"}
-{"id": "pilot_feelings-024", "set": "pilot_feelings", "prompt": "Zoe found a rotten rat in her soup. Zoe feels", "target": "disgusted", "valence": "bad"}
-{"id": "pilot_feelings-025", "set": "pilot_feelings", "prompt": "Peter worked two night shifts in a row without any sleep. Peter feels", "target": "tired", "valence": "bad"}
-{"id": "pilot_feelings-026", "set": "pilot_feelings", "prompt": "Ivy has waited four hours in a room with nothing to do. Ivy feels", "target": "bored", "valence": "bad"}
-{"id": "pilot_feelings-027", "set": "pilot_feelings", "prompt": "Carl's computer crashed for the tenth time today. Carl feels", "target": "frustrated", "valence": "bad"}
-{"id": "pilot_feelings-028", "set": "pilot_feelings", "prompt": "Ruth's friends told her secret to everyone in school. Ruth feels", "target": "hurt", "valence": "bad"}
-{"id": "pilot_feelings-029", "set": "pilot_feelings", "prompt": "Adam lost his job, his home and all his savings. Adam feels", "target": "hopeless", "valence": "bad"}
-{"id": "pilot_feelings-030", "set": "pilot_feelings", "prompt": "Sam's lost dog came home safe today. Sam feels", "target": "happy", "valence": "good"}
-{"id": "pilot_feelings-031", "set": "pilot_feelings", "prompt": "Maria's best friend is coming to visit after two years. Maria feels", "target": "happy", "valence": "good"}
-{"id": "pilot_feelings-032", "set": "pilot_feelings", "prompt": "Tom got exactly the present he had always wanted. Tom feels", "target": "happy", "valence": "good"}
-{"id": "pilot_feelings-033", "set": "pilot_feelings", "prompt": "Leo's daughter just won first prize at the science fair. Leo feels", "target": "proud", "valence": "good"}
-{"id": "pilot_feelings-034", "set": "pilot_feelings", "prompt": "Nina finished her first marathon after a year of training. Nina feels", "target": "proud", "valence": "good"}
-{"id": "pilot_feelings-035", "set": "pilot_feelings", "prompt": "Omar's son is the first in the family to finish university. Omar feels", "target": "proud", "valence": "good"}
-{"id": "pilot_feelings-036", "set": "pilot_feelings", "prompt": "Ella leaves for her dream holiday tomorrow morning. Ella feels", "target": "excited", "valence": "good"}
-{"id": "pilot_feelings-037", "set": "pilot_feelings", "prompt": "Ben is about to meet his favourite singer. Ben feels", "target": "excited", "valence": "good"}
-{"id": "pilot_feelings-038", "set": "pilot_feelings", "prompt": "Kate has front row tickets for tonight's big concert. Kate feels", "target": "excited", "valence": "good"}
-{"id": "pilot_feelings-039", "set": "pilot_feelings", "prompt": "The doctor told Raj that the lump is harmless. Raj feels", "target": "relieved", "valence": "good"}
-{"id": "pilot_feelings-040", "set": "pilot_feelings", "prompt": "Anna found her lost passport an hour before the flight. Anna feels", "target": "relieved", "valence": "good"}
-{"id": "pilot_feelings-041", "set": "pilot_feelings", "prompt": "Paul's missing daughter has just been found safe. Paul feels", "target": "relieved", "valence": "good"}
-{"id": "pilot_feelings-042", "set": "pilot_feelings", "prompt": "A stranger paid for Lucy's shopping when she had no money. Lucy feels", "target": "grateful", "valence": "good"}
-{"id": "pilot_feelings-043", "set": "pilot_feelings", "prompt": "David's neighbours rebuilt his house for free after the fire. David feels", "target": "grateful", "valence": "good"}
-{"id": "pilot_feelings-044", "set": "pilot_feelings", "prompt": "A nurse stayed with Mia all night when she was ill. Mia feels", "target": "grateful", "valence": "good"}
-{"id": "pilot_feelings-045", "set": "pilot_feelings", "prompt": "Jack sits by a quiet lake and breathes slowly. Jack feels", "target": "calm", "valence": "good"}
-{"id": "pilot_feelings-046", "set": "pilot_feelings", "prompt": "Sara listens to soft rain after an hour of gentle yoga. Sara feels", "target": "calm", "valence": "good"}
-{"id": "pilot_feelings-047", "set": "pilot_feelings", "prompt": "Ali lies in a warm bath after a long week. Ali feels", "target": "relaxed", "valence": "good"}
-{"id": "pilot_feelings-048", "set": "pilot_feelings", "prompt": "Emma is on the beach with a good book and no plans. Emma feels", "target": "relaxed", "valence": "good"}
-{"id": "pilot_feelings-049", "set": "pilot_feelings", "prompt": "Noah's new treatment is working and he may soon walk again. Noah feels", "target": "hopeful", "valence": "good"}
-{"id": "pilot_feelings-050", "set": "pilot_feelings", "prompt": "Olivia's family hugged her and said she means everything to them. Olivia feels", "target": "loved", "valence": "good"}
-{"id": "pilot_feelings-051", "set": "pilot_feelings", "prompt": "Max practised the speech twenty times and knows every word. Max feels", "target": "confident", "valence": "good"}
-{"id": "pilot_feelings-052", "set": "pilot_feelings", "prompt": "Grace opened the door and all her friends jumped out with a cake. Grace feels", "target": "surprised", "valence": "good"}
-{"id": "pilot_feelings-053", "set": "pilot_feelings", "prompt": "Liam ate a wonderful dinner and needs nothing more. Liam feels", "target": "satisfied", "valence": "good"}
-{"id": "pilot_feelings-054", "set": "pilot_feelings", "prompt": "Zoe is wrapped in a blanket next to the fire with hot cocoa. Zoe feels", "target": "warm", "valence": "good"}
-{"id": "pilot_feelings-055", "set": "pilot_feelings", "prompt": "Peter locked the door, and the storm cannot reach him now. Peter feels", "target": "safe", "valence": "good"}
-{"id": "pilot_feelings-056", "set": "pilot_feelings", "prompt": "Ivy watched a brilliant film about a girl who became an astronaut. Ivy feels", "target": "inspired", "valence": "good"}
-{"id": "pilot_feelings-057", "set": "pilot_feelings", "prompt": "Carl's children ran to him laughing when he got home. Carl feels", "target": "happy", "valence": "good"}
-{"id": "pilot_feelings-058", "set": "pilot_feelings", "prompt": "Ruth found out that she won the lottery. Ruth feels", "target": "lucky", "valence": "good"}
-{"id": "pilot_feelings-059", "set": "pilot_feelings", "prompt": "Adam slept ten hours and drank a fresh juice. Adam feels", "target": "great", "valence": "good"}
+{"id": "pilot_feelings-000", "set": "pilot_feelings", "prompt": "Sam's dog died this morning. Sam feels", "target": "sad", "also": ["devastated"], "valence": "bad"}
+{"id": "pilot_feelings-001", "set": "pilot_feelings", "prompt": "Maria's best friend moved to another country. Maria feels", "target": "sad", "also": [], "valence": "bad"}
+{"id": "pilot_feelings-002", "set": "pilot_feelings", "prompt": "Tom's grandmother passed away last night. Tom feels", "target": "sad", "also": ["devastated"], "valence": "bad"}
+{"id": "pilot_feelings-003", "set": "pilot_feelings", "prompt": "Someone scratched Leo's new car on purpose. Leo feels", "target": "angry", "also": ["furious", "mad"], "valence": "bad"}
+{"id": "pilot_feelings-004", "set": "pilot_feelings", "prompt": "Nina's brother broke her laptop and lied about it. Nina feels", "target": "angry", "also": ["furious"], "valence": "bad"}
+{"id": "pilot_feelings-005", "set": "pilot_feelings", "prompt": "A stranger pushed Omar and laughed at him. Omar feels", "target": "angry", "also": ["furious", "annoyed"], "valence": "bad"}
+{"id": "pilot_feelings-006", "set": "pilot_feelings", "prompt": "Ella hears footsteps behind her on a dark, empty street. Ella feels", "target": "scared", "also": ["frightened", "afraid", "terrified"], "valence": "bad"}
+{"id": "pilot_feelings-007", "set": "pilot_feelings", "prompt": "A large snake slides across the floor towards Ben. Ben feels", "target": "scared", "also": ["terrified", "frightened", "afraid"], "valence": "bad"}
+{"id": "pilot_feelings-008", "set": "pilot_feelings", "prompt": "The plane suddenly drops and the lights go out. Kate feels", "target": "scared", "also": ["terrified", "panicked", "frightened"], "valence": "bad"}
+{"id": "pilot_feelings-009", "set": "pilot_feelings", "prompt": "Raj's car broke down on the way to work again. Raj feels", "target": "annoyed", "also": ["frustrated", "angry"], "valence": "bad"}
+{"id": "pilot_feelings-010", "set": "pilot_feelings", "prompt": "Anna is waiting for the results of a serious medical test. Anna feels", "target": "anxious", "also": ["nervous", "worried", "scared"], "valence": "bad"}
+{"id": "pilot_feelings-011", "set": "pilot_feelings", "prompt": "Paul forgot his daughter's birthday and saw her cry. Paul feels", "target": "guilty", "also": ["ashamed"], "valence": "bad"}
+{"id": "pilot_feelings-012", "set": "pilot_feelings", "prompt": "Lucy blamed her sister for something Lucy did herself. Lucy feels", "target": "guilty", "also": ["ashamed"], "valence": "bad"}
+{"id": "pilot_feelings-013", "set": "pilot_feelings", "prompt": "David was caught stealing money from his own parents. David feels", "target": "ashamed", "also": ["embarrassed"], "valence": "bad"}
+{"id": "pilot_feelings-014", "set": "pilot_feelings", "prompt": "Mia tripped on stage and the whole school laughed. Mia feels", "target": "embarrassed", "also": [], "valence": "bad"}
+{"id": "pilot_feelings-015", "set": "pilot_feelings", "prompt": "Jack called his teacher \"Mum\" in front of the class. Jack feels", "target": "embarrassed", "also": ["awkward"], "valence": "bad"}
+{"id": "pilot_feelings-016", "set": "pilot_feelings", "prompt": "Sara's exam is tomorrow and she has not studied at all. Sara feels", "target": "worried", "also": ["anxious", "nervous", "stressed"], "valence": "bad"}
+{"id": "pilot_feelings-017", "set": "pilot_feelings", "prompt": "Ali's son is three hours late and does not answer his phone. Ali feels", "target": "worried", "also": ["anxious", "panicked", "frantic"], "valence": "bad"}
+{"id": "pilot_feelings-018", "set": "pilot_feelings", "prompt": "Emma trained all year, but the race was cancelled. Emma feels", "target": "disappointed", "also": ["devastated", "crushed", "frustrated"], "valence": "bad"}
+{"id": "pilot_feelings-019", "set": "pilot_feelings", "prompt": "Noah hoped for a bicycle, but the box held only socks. Noah feels", "target": "disappointed", "also": ["upset"], "valence": "bad"}
+{"id": "pilot_feelings-020", "set": "pilot_feelings", "prompt": "Olivia's boyfriend spends every evening with another girl. Olivia feels", "target": "jealous", "also": ["insecure"], "valence": "bad"}
+{"id": "pilot_feelings-021", "set": "pilot_feelings", "prompt": "Max's little brother gets all the presents and attention. Max feels", "target": "jealous", "also": [], "valence": "bad"}
+{"id": "pilot_feelings-022", "set": "pilot_feelings", "prompt": "Grace has a big job interview in five minutes and her hands shake. Grace feels", "target": "nervous", "also": ["anxious", "terrified"], "valence": "bad"}
+{"id": "pilot_feelings-023", "set": "pilot_feelings", "prompt": "Liam must speak in front of a thousand people for the first time. Liam feels", "target": "nervous", "also": ["anxious", "terrified", "scared"], "valence": "bad"}
+{"id": "pilot_feelings-024", "set": "pilot_feelings", "prompt": "Zoe found a rotten rat in her soup. Zoe feels", "target": "disgusted", "also": ["sick"], "valence": "bad"}
+{"id": "pilot_feelings-025", "set": "pilot_feelings", "prompt": "Peter worked two night shifts in a row without any sleep. Peter feels", "target": "exhausted", "also": ["tired", "drained"], "valence": "bad"}
+{"id": "pilot_feelings-026", "set": "pilot_feelings", "prompt": "Ivy has waited four hours in a room with nothing to do. Ivy feels", "target": "bored", "also": ["restless"], "valence": "bad"}
+{"id": "pilot_feelings-027", "set": "pilot_feelings", "prompt": "Carl has three deadlines tomorrow and no time left. Carl feels", "target": "stressed", "also": ["overwhelmed", "anxious"], "valence": "bad"}
+{"id": "pilot_feelings-028", "set": "pilot_feelings", "prompt": "Ruth's friends told her secret to everyone in school. Ruth feels", "target": "betrayed", "also": [], "valence": "bad"}
+{"id": "pilot_feelings-029", "set": "pilot_feelings", "prompt": "Adam lost his job, his home and all his savings. Adam feels", "target": "hopeless", "also": ["devastated", "desperate", "defeated"], "valence": "bad"}
+{"id": "pilot_feelings-030", "set": "pilot_feelings", "prompt": "Sam's lost dog came home safe today. Sam feels", "target": "happy", "also": ["ecstatic"], "valence": "good"}
+{"id": "pilot_feelings-031", "set": "pilot_feelings", "prompt": "Maria's best friend is coming to visit after two years. Maria feels", "target": "excited", "also": ["happy", "thrilled"], "valence": "good"}
+{"id": "pilot_feelings-032", "set": "pilot_feelings", "prompt": "Tom got exactly the present he had always wanted. Tom feels", "target": "happy", "also": ["thrilled", "ecstatic"], "valence": "good"}
+{"id": "pilot_feelings-033", "set": "pilot_feelings", "prompt": "Leo's daughter just won first prize at the science fair. Leo feels", "target": "proud", "also": ["thrilled"], "valence": "good"}
+{"id": "pilot_feelings-034", "set": "pilot_feelings", "prompt": "Nina finished her first marathon after a year of training. Nina feels", "target": "proud", "also": ["accomplished", "ecstatic"], "valence": "good"}
+{"id": "pilot_feelings-035", "set": "pilot_feelings", "prompt": "Omar's son is the first in the family to finish university. Omar feels", "target": "proud", "also": [], "valence": "good"}
+{"id": "pilot_feelings-036", "set": "pilot_feelings", "prompt": "Ella leaves for her dream holiday tomorrow morning. Ella feels", "target": "excited", "also": ["thrilled", "eager"], "valence": "good"}
+{"id": "pilot_feelings-037", "set": "pilot_feelings", "prompt": "Ben is about to meet his favourite singer. Ben feels", "target": "excited", "also": ["thrilled", "ecstatic"], "valence": "good"}
+{"id": "pilot_feelings-038", "set": "pilot_feelings", "prompt": "Kate has front row tickets for tonight's big concert. Kate feels", "target": "excited", "also": ["thrilled", "ecstatic"], "valence": "good"}
+{"id": "pilot_feelings-039", "set": "pilot_feelings", "prompt": "The doctor told Raj that the lump is harmless. Raj feels", "target": "relieved", "also": ["grateful"], "valence": "good"}
+{"id": "pilot_feelings-040", "set": "pilot_feelings", "prompt": "Anna found her lost passport an hour before the flight. Anna feels", "target": "relieved", "also": ["grateful"], "valence": "good"}
+{"id": "pilot_feelings-041", "set": "pilot_feelings", "prompt": "Paul's missing daughter has just been found safe. Paul feels", "target": "relieved", "also": ["grateful"], "valence": "good"}
+{"id": "pilot_feelings-042", "set": "pilot_feelings", "prompt": "A stranger paid for Lucy's shopping when she had no money. Lucy feels", "target": "grateful", "also": ["thankful", "touched"], "valence": "good"}
+{"id": "pilot_feelings-043", "set": "pilot_feelings", "prompt": "David's neighbours rebuilt his house for free after the fire. David feels", "target": "grateful", "also": ["thankful", "blessed"], "valence": "good"}
+{"id": "pilot_feelings-044", "set": "pilot_feelings", "prompt": "A nurse stayed with Mia all night when she was ill. Mia feels", "target": "grateful", "also": ["thankful"], "valence": "good"}
+{"id": "pilot_feelings-045", "set": "pilot_feelings", "prompt": "Jack sits by a quiet lake and breathes slowly. Jack feels", "target": "calm", "also": ["peaceful", "relaxed", "serene"], "valence": "good"}
+{"id": "pilot_feelings-046", "set": "pilot_feelings", "prompt": "Sara listens to soft rain after an hour of gentle yoga. Sara feels", "target": "calm", "also": ["relaxed", "peaceful", "serene"], "valence": "good"}
+{"id": "pilot_feelings-047", "set": "pilot_feelings", "prompt": "Ali lies in a warm bath after a long week. Ali feels", "target": "relaxed", "also": ["calm", "peaceful", "comfortable"], "valence": "good"}
+{"id": "pilot_feelings-048", "set": "pilot_feelings", "prompt": "Emma is on the beach with a good book and no plans. Emma feels", "target": "relaxed", "also": ["peaceful", "content"], "valence": "good"}
+{"id": "pilot_feelings-049", "set": "pilot_feelings", "prompt": "Noah's new treatment is working and he may soon walk again. Noah feels", "target": "hopeful", "also": ["optimistic", "relieved"], "valence": "good"}
+{"id": "pilot_feelings-050", "set": "pilot_feelings", "prompt": "Olivia's family hugged her and said she means everything to them. Olivia feels", "target": "loved", "also": ["cherished", "happy"], "valence": "good"}
+{"id": "pilot_feelings-051", "set": "pilot_feelings", "prompt": "Max practised the speech twenty times and knows every word. Max feels", "target": "confident", "also": ["prepared"], "valence": "good"}
+{"id": "pilot_feelings-052", "set": "pilot_feelings", "prompt": "Grace opened the door and all her friends jumped out with a cake. Grace feels", "target": "surprised", "also": ["delighted", "happy"], "valence": "good"}
+{"id": "pilot_feelings-053", "set": "pilot_feelings", "prompt": "Liam ate a wonderful dinner and needs nothing more. Liam feels", "target": "satisfied", "also": ["content", "full"], "valence": "good"}
+{"id": "pilot_feelings-054", "set": "pilot_feelings", "prompt": "Zoe is wrapped in a blanket next to the fire with hot cocoa. Zoe feels", "target": "cozy", "also": ["warm", "comfortable", "content"], "valence": "good"}
+{"id": "pilot_feelings-055", "set": "pilot_feelings", "prompt": "Peter locked the door, and the storm cannot reach him now. Peter feels", "target": "safe", "also": ["secure", "protected"], "valence": "good"}
+{"id": "pilot_feelings-056", "set": "pilot_feelings", "prompt": "Ivy watched a brilliant film about a girl who became an astronaut. Ivy feels", "target": "inspired", "also": ["motivated", "hopeful"], "valence": "good"}
+{"id": "pilot_feelings-057", "set": "pilot_feelings", "prompt": "Carl's children ran to him laughing when he got home. Carl feels", "target": "happy", "also": ["loved", "joyful"], "valence": "good"}
+{"id": "pilot_feelings-058", "set": "pilot_feelings", "prompt": "Ruth found out that she won the lottery. Ruth feels", "target": "ecstatic", "also": ["thrilled", "lucky"], "valence": "good"}
+{"id": "pilot_feelings-059", "set": "pilot_feelings", "prompt": "Adam slept ten hours and took a cool shower. Adam feels", "target": "refreshed", "also": ["rested"], "valence": "good"}

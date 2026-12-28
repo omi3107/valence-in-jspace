@@ -90,14 +90,14 @@ def read_layer(start: int, end: int, lens_layers: list[int], n_layers: int) -> i
     return min(band_lens_layers(start, end, lens_layers), key=lambda layer: (abs(layer - target), layer))
 
 
-def _has_word(text: str, words: list[str]) -> bool:
+def has_word(text: str, words: list[str]) -> bool:
     """Whole-word, case-insensitive match; a plural "s" is allowed (euro -> euros)."""
     return any(re.search(rf"\b{re.escape(w)}s?\b", text, flags=re.IGNORECASE) for w in words)
 
 
 def swap_success(text: str, a_words: list[str], b_words: list[str]) -> bool:
     """P6: the output names a China keyword (b) and no France keyword (a)."""
-    return _has_word(text, b_words) and not _has_word(text, a_words)
+    return has_word(text, b_words) and not has_word(text, a_words)
 
 
 def hook_check(lens, layer: int, h: dict[str, torch.Tensor], model_top1: torch.Tensor) -> dict:
@@ -141,11 +141,37 @@ def recall_at_k(logits: torch.Tensor, targets: torch.Tensor, k: int) -> float:
     return float((top == targets.cpu()[:, None]).any(-1).float().mean())
 
 
+def hits(logits: torch.Tensor, targets: torch.Tensor, k: int, rivals: list[list[int]] | None = None) -> torch.Tensor:
+    """[n] bool: the target is among the k largest logits AND strictly above each of its rivals, the words of
+    the same kind (researcher, 2026-12-28): "some country word is likely" lifts all of them alike, so only
+    the right one on top shows that the hidden step was worked out. logits [n, V], targets [n]."""
+    hit = (logits.topk(k, dim=-1).indices == targets.to(logits.device)[:, None]).any(-1).cpu()
+    if rivals is not None:
+        for i, others in enumerate(rivals):
+            if others:
+                hit[i] &= bool(logits[i, targets[i]] > logits[i, others].max())
+    return hit
+
+
+def ranks(logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
+    """[n]: the target's place in each row's list (1 = top word). logits [n, V], targets [n]."""
+    return ((logits > logits.gather(-1, targets.to(logits.device)[:, None])).sum(-1) + 1).cpu()
+
+
 def median_rank(logits: torch.Tensor, targets: torch.Tensor) -> float:
-    """Median over rows of the target's place in the list (1 = top word). logits [n, V], targets [n]."""
-    targets = targets.to(logits.device)[:, None]
-    ranks = (logits > logits.gather(-1, targets)).sum(-1) + 1
-    return float(ranks.float().quantile(0.5))
+    return float(ranks(logits, targets).float().quantile(0.5))
+
+
+# Words an answer may start with before the feeling itself ("very sad", "a little sad"). Reported only.
+LEAD_INS = ("very", "so", "really", "extremely", "incredibly", "deeply", "quite", "pretty", "too", "truly",
+            "absolutely", "completely", "utterly", "terribly", "both", "a")
+
+
+def lead_in(text: str) -> str | None:
+    """The filler word `text` starts with, or None."""
+    first = re.match(r"\s*([A-Za-z]+)", text)
+    word = first.group(1).lower() if first else None
+    return word if word in LEAD_INS else None
 
 
 def region(erased: list[int]) -> str:

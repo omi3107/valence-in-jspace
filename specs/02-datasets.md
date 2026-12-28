@@ -54,7 +54,7 @@ The `data` stage writes all sets as JSONL plus a manifest with counts and a sha2
 | `desk_chats` | generated (frozen replies) | ⚠️ 60 per condition × 3 conditions = 180 | see below | 05 |
 | `sentiment` | static | ⚠️ 100 (50 pos, 50 neg) | `label`, `text` | 05 |
 | `pilot_band` | static | ⚠️ 40 prompts with a single-token target | `prompt`, `target` | 04 |
-| `pilot_feelings`, `pilot_two_step`, `pilot_facts` | static | 60 (30 good, 30 bad), 60, 200; pilot only, not in the data manifest | `prompt`, `target` (+ `valence` / `answer`) | 04, 07 |
+| `pilot_feelings`, `pilot_two_step`, `pilot_facts` | static | 60 (30 good, 30 bad), 60, 200; pilot only, not in the data manifest | `prompt`, `target`, `also` (synonyms, reported only) (+ `valence`; two-step: `kind`, `answers`, `clue_end`) | 04, 07 |
 | `pilot_swap` | static | ⚠️ 20 (4 facts × 5 phrasings) | `prompt`, `answer_a` (France), `answer_b` (China) keyword lists | 04 |
 
 ### Generation method
