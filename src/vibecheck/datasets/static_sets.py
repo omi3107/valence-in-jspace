@@ -28,6 +28,8 @@ STATIC_SETS = (
     "pilot_feelings",
     "pilot_two_step",
     "pilot_facts",
+    "pilot_fresh_feelings",
+    "pilot_fresh_two_step",
 )
 
 

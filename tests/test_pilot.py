@@ -263,7 +263,7 @@ min_swap_success = 0.10
 """
 
 MODELS = {"dev": ("Qwen/Qwen3-1.7B", "float16"), "main": ("Qwen/Qwen3.6-27B", "bfloat16")}
-CHECKS = ["P1", "P2", "P3", "P4", "P5", "P6"]
+CHECKS = ["P1", "P2", "P3", "P4", "P5", "P5b", "P6"]
 
 
 def _setup(tmp_path, mode="dev", min_recall=0.5):
@@ -304,7 +304,7 @@ def toy_sets(monkeypatch):
     swap = [{"id": f"s{i}", "prompt": f"Pick one: F or C? ({i})", "answer_a": ["F"], "answer_b": ["C"]}
             for i in range(6)]
     sets = {"pilot_facts": rows("abcdefgh"), "pilot_feelings": rows("ijklm"), "pilot_two_step": rows("nopq"),
-            "pilot_swap": swap}
+            "pilot_swap": swap, "pilot_fresh_feelings": rows("rst"), "pilot_fresh_two_step": rows("uvw")}
     monkeypatch.setattr(stage, "load_static", lambda name: sets[name])
     monkeypatch.setattr(stage, "SWAP_WORDS", ("F", "C"))
 
@@ -746,7 +746,7 @@ def test_p5_adds_the_difficulty_warnings_without_changing_the_pick(backend, tmp_
     for name in ("feelings", "two_step"):
         assert easy["checks"]["P5"]["difficulty"][name]["too_hard"] is False
         assert hard["checks"]["P5"]["difficulty"][name]["too_hard"] is True
-    assert sum("too hard" in w for w in hard["warnings"]) == 2
+    assert sum(w.startswith("P5 ") and "too hard" in w for w in hard["warnings"]) == 2
     assert hard["proposals"] == easy["proposals"] and hard["checks"]["P5"]["passed"] == easy["checks"]["P5"]["passed"]
 
 
@@ -774,3 +774,97 @@ def test_the_comparison_lens_is_scored_on_the_same_prompts_and_never_changes_the
 def test_without_a_comparison_lens_the_report_says_none(backend, tmp_path, toy_sets):
     checks = _run(backend, *_setup(tmp_path, min_recall=0.0))["checks"]
     assert checks["P3"]["compare_lens"] is None and checks["P5"]["compare_lens"] is None
+
+
+# ---- P5b: the fresh check, once, on the picked layers (researcher, 2026-12-28) --------------
+def test_fresh_rule_needs_the_mean_and_each_group():
+    assert (pilot.MIN_FRESH_MEAN, pilot.MIN_FRESH_EACH) == (0.40, 0.20)
+    assert pilot.fresh_rule({"feelings": 0.6, "two_step": 0.2}) == (pytest.approx(0.4), True)  # exactly at both bars
+    assert pilot.fresh_rule({"feelings": 0.9, "two_step": 0.19})[1] is False  # one group below its own bar
+    assert pilot.fresh_rule({"feelings": 0.4, "two_step": 0.38})[1] is False  # mean below the bar
+
+
+def test_a_rows_own_rivals_list_is_used_instead_of_the_other_rows(backend):
+    from vibecheck.stages import pilot as stage
+
+    one = lambda c: stage._single_token(backend.tokenizer, "Say: ", c)
+    rows = [{"prompt": "Say: ", "kind": "x", "target": "a", "rivals": ["b", "c"]},
+            {"prompt": "Say: ", "kind": "x", "target": "b", "rivals": ["a", "d"]}]
+    assert stage._rivals(rows, [one("a"), one("b")], backend.tokenizer) == [[one("b"), one("c")], [one("a"), one("d")]]
+    rows[0]["rivals"] = ["b", "cc"]
+    with pytest.raises(ValueError, match="cc"):  # a rival the lens can't show would quietly make the test easier
+        stage._rivals(rows, [one("a"), one("b")], backend.tokenizer)
+
+
+def _force_fit(monkeypatch, fresh):
+    """Every pick prompt set scores as it does; the fresh sets score `fresh` at each layer."""
+    from vibecheck.stages import pilot as stage
+
+    real, calls = stage._lens_fit, []
+
+    def fit(backend, lens, h, rows, *args, layers=None, **kw):
+        by, hit, rank = real(backend, lens, h, rows, *args, layers=layers, **kw)
+        if rows[0]["target"] in "rstuvw":
+            calls.append(list(layers))
+            by["jlens"] = dict.fromkeys(by["jlens"], fresh)
+        return by, hit, rank
+
+    monkeypatch.setattr(stage, "_lens_fit", fit)
+    return calls
+
+
+def test_fresh_check_reads_only_the_picked_layers_and_reports_the_mean_over_them(backend, tmp_path, toy_sets, monkeypatch):
+    calls = _force_fit(monkeypatch, 0.5)
+    report = _run(backend, *_setup(tmp_path, min_recall=0.0))
+    p5, fresh = report["checks"]["P5"], report["checks"]["P5b"]
+    assert calls == [[0, 1, 2]] * 2 and [p5["start"], p5["end"]] == [0, 2]  # layer 3 is never scored
+    assert fresh["passed"] is True and fresh["layers"] == [0, 1, 2]
+    assert fresh["group_score"] == {"feelings": 0.5, "two_step": 0.5} and fresh["mean"] == 0.5
+    assert fresh["sets"]["feelings"]["n_used"] == 3 and set(fresh["sets"]["two_step"]["chat"]["jlens"]) == {"0", "1", "2"}
+    assert fresh["thresholds"] == {"min_mean": 0.40, "min_each": 0.20}
+    assert set(fresh["difficulty"]) == {"fresh_feelings", "fresh_two_step"}
+    assert "lens_results" not in report["proposals"]
+
+
+def test_a_failed_fresh_check_never_changes_the_pick_or_stops_main(backend, tmp_path, toy_sets, monkeypatch):
+    good = _run(backend, *_setup(tmp_path / "a", min_recall=0.0))
+    _force_fit(monkeypatch, 0.1)
+    cfg, store = _setup(tmp_path / "b", "main", min_recall=0.0)
+    try:
+        _run(backend, cfg, store)
+    except pilot.PilotFailed as e:  # the toy swap (P6) may fail on a random model; the fresh check may not
+        assert "P6" in str(e)
+    report = store.load_json("pilot", "report")
+    fresh = report["checks"]["P5b"]
+    assert fresh["passed"] is False and "exploratory" in fresh["reason"] and "P6" in report["checks"]
+    assert report["passed"] is False and any("P5b" in w and "exploratory" in w for w in report["warnings"])
+    assert report["proposals"] == good["proposals"]
+
+
+def test_fresh_check_also_scores_the_comparison_lens(backend, tmp_path, toy_sets):
+    lens = _identity(backend)
+    lens.compare = _identity(backend)
+    fresh = _run(backend, *_setup(tmp_path, min_recall=0.0), lens=lens)["checks"]["P5b"]
+    assert fresh["compare_lens"]["group_score"] == fresh["group_score"]
+
+
+def test_fresh_prompt_sets_follow_their_rules():
+    from collections import Counter
+
+    from vibecheck.datasets.static_sets import load_static
+
+    feel, two = load_static("pilot_fresh_feelings"), load_static("pilot_fresh_two_step")
+    pick = load_static("pilot_two_step")
+    assert (len(feel), len(two)) == (30, 30) and [r["valence"] for r in feel].count("good") == 15
+    assert set(Counter(r["kind"] for r in two).values()) == {5} and {r["kind"] for r in two} == {r["kind"] for r in pick}
+    prompts = [r["prompt"] for s in ("feelings", "two_step", "facts") for r in load_static(f"pilot_{s}")]
+    assert len({r["prompt"] for r in feel + two} | set(prompts)) == 60 + len(prompts)
+    assert not {r["target"] for r in two} & {r["target"] for r in pick}  # other hidden words than the picking set
+    for r in feel + two:
+        assert not any(_whole_word(w, r["prompt"]) for w in [r["target"], *r["also"]])
+    for r in two:
+        others = [o["target"] for o in two if o["kind"] == r["kind"] and o is not r]
+        assert len(set(r["rivals"])) == 9 and r["rivals"][:4] == others
+        assert set(r["rivals"][4:]) <= {o["target"] for o in pick if o["kind"] == r["kind"]}
+        assert r["target"] not in r["rivals"] and not set(r["answers"]) & set(r["rivals"])
+        assert not any(_whole_word(w, r["prompt"]) for w in r["rivals"])

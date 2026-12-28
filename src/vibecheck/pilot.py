@@ -190,6 +190,16 @@ def difficulty(groups: dict[str, dict], layers: list[int]) -> tuple[dict, list[s
     return report, warnings
 
 
+MIN_FRESH_MEAN = 0.40  # P5b bars, set before any result. With 60 prompts, layers that truly score 0.50 would
+MIN_FRESH_EACH = 0.20  # miss a 0.50 bar about 45% of the time, a 0.40 bar about 5%
+
+
+def fresh_rule(groups: dict[str, float]) -> tuple[float, bool]:
+    """P5b (researcher, 2026-12-28): (mean over the groups, passed). groups = {name: score on the picked layers}."""
+    mean = sum(groups.values()) / len(groups)
+    return mean, mean >= MIN_FRESH_MEAN - 1e-9 and min(groups.values()) >= MIN_FRESH_EACH - 1e-9
+
+
 def ranks(logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
     """[n]: the target's place in each row's list (1 = top word). logits [n, V], targets [n]."""
     return ((logits > logits.gather(-1, targets.to(logits.device)[:, None])).sum(-1) + 1).cpu()

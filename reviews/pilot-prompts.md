@@ -151,7 +151,7 @@ The model must first work out the hidden word. It's never written, and it isn't 
 | 43 | The building used to park the machine with wings and jet engines is called a | **plane** / airplane / aircraft | hangar | 🔧 |
 | 44 | The front of the large vehicle that sails across oceans is called the | **ship** | bow / prow | 🔧 |
 | 45 | The European country that the instrument Jimi Hendrix played comes from is | **guitar** | Spain | 🔧 |
-| 46 | The weather that makes people open the thing Mary Poppins flies with is | **umbrella** | rain / rainy | 🆕 |
+| 46 | The Batman villain who carries the thing that keeps you dry in the rain is the | **umbrella** | Penguin | 🆕 |
 | 47 | The material of the thing you blow out on a birthday cake is | **candle** / candles | wax | 🆕 |
 | 48 | The small metal thing a carpenter puts in with the tool Thor carries is called a | **hammer** | nail | 🔧 |
 | 49 | The fairy tale where a woman talks to the thing you see yourself in is | **mirror** | Snow White | 🔧 |

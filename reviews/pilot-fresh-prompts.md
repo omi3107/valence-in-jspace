@@ -1,6 +1,6 @@
 # Fresh check prompts (60)
 
-**Draft, not in the code. Not run on any model.** For the researcher to review.
+**In the code since 2026-12-28 (check P5b).** The pilot has not run with them on the 27B.
 
 - Used once, after the layers are picked, on the picked layers only. If the check fails, the layers are not picked again; lens-based results are then called "exploratory".
 - **Bold word** = the one looked-for word that decides a hit. The other words are only reported next to it.
@@ -93,7 +93,7 @@ The model must first work out the hidden word. It's never written, and it isn't 
 | 17 🔧 | In winter, the body part that is so long on a giraffe gets wrapped in a | **neck** | scarf | body part |
 | 18 🔧 | The Little Mermaid gave up her voice to get two body parts that people use for | **legs** / leg | walking | body part |
 | 19 🔧 | The doctor says I hurt the joint with the funny bone by playing too much | **elbow** / elbows | tennis / golf | body part |
-| 20 🔧 | When you walk, first put down the body part where Achilles was weak, then your | **heel** / heels | toes / toe | body part |
+| 20 🔧 | My new shoes rub the body part where Achilles was weak, so I walk on my | **heel** / heels | toes / tiptoes / tiptoe | body part |
 
 ### Object
 

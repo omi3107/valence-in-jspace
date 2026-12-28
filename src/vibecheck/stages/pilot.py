@@ -1,10 +1,10 @@
-"""Stage `pilot` (spec 04, Pilot): checks P1–P6 before any budget is spent. Runs unfrozen.
+"""Stage `pilot` (spec 04, Pilot): checks P1–P6 (and P5b) before any budget is spent. Runs unfrozen.
 
 Writes `pilot/report.json`: each check's numbers and pass/fail, warnings, and the PROPOSED
 config values (lens.layers, lens.hook, band.start, band.end, band.ablate_layers, h1.read_layer).
 It never writes the config: the researcher approves the proposals and freezes the config.
 Prompts (researcher, 2026-12-26/28): P4 uses `pilot_facts`; P5 picks the band with `pilot_feelings` and
-`pilot_two_step`, by lens fit only. Only the bold word (`target`) at the last word of the prompt decides a hit.
+`pilot_two_step`, by lens fit only; P5b checks the picked layers once on the `pilot_fresh_*` prompts. Only the bold word (`target`) at the last word of the prompt decides a hit.
 
 A failed check: in `main` the stage writes the report so far and stops (`PilotFailed`);
 in `dev` it becomes a warning and the stage goes on. Checks that need a failed one are skipped.
@@ -33,6 +33,7 @@ ALPHAS = (1.0, 2.0)  # P6
 SWAP_WORDS = (" France", " China")  # P6 lens tokens, exact strings: the mid-sentence (space-prefixed) form
 P4_ACCEPTABLE = {"margin", "beats_logit_lens"}  # what main-001 failed on; a top-5 fail always stops main
 BAND_SETS = ("feelings", "two_step")  # P5: static sets pilot_<name>; the score is their mean
+FRESH_FAIL = "the picked layers did not hold up on new prompts: lens-based results are exploratory; no new pick"
 BAND_INSTRUCTION = "Complete this sentence: "  # P4/P5: the sentence is then started as the Assistant's reply
 
 
@@ -59,7 +60,7 @@ class _Checks:
         if passed is False:
             why = fields.get("reason", "pass rule not met")
             if fields.get("accepted"):
-                why += " (accepted by the researcher, still a fail)"
+                why += " (accepted by the researcher, still a fail)" if cid != "P5b" else " (does not stop the pilot)"
             elif self.mode == "main":
                 self.save()
                 raise pilot.PilotFailed(f"pilot check {cid} ({name}) failed: {why}")
@@ -88,6 +89,7 @@ def run(backend, lens, config, store) -> None:
     c = _Checks(config, store)
     fact_rows, swap_rows = load_static("pilot_facts"), load_static("pilot_swap")
     band_rows = {name: load_static(f"pilot_{name}") for name in BAND_SETS}
+    fresh_rows = {name: load_static(f"pilot_fresh_{name}") for name in BAND_SETS}
     c.proposals = {"lens.layers": None, "lens.hook": None, "band.start": None, "band.end": None,
                    "band.ablate_layers": None, "band.ablate_lens_layers": None, "h1.read_layer": None}
 
@@ -97,8 +99,10 @@ def run(backend, lens, config, store) -> None:
     hook = _p4_hook(backend, lens, fact_rows, c) if lens_ok else c.skip("P4", "hook_convention", "P3")
     band = _p5_band(backend, lens, band_rows, hook, c) if hook else c.skip("P5", "workspace_band", "P4")
     if band:
+        _p5b_fresh(backend, lens, fresh_rows, hook, band, c)
         _p6_swap(backend, lens, swap_rows, hook, band, config["run"]["seed"], c)
     else:
+        c.skip("P5b", "fresh_check", "P5")
         c.skip("P6", "france_china_swap", "P5")
     c.save()
 
@@ -239,10 +243,17 @@ def _single_token(tokenizer, prompt: str, word: str) -> int | None:
     return ids[0] if len(ids) == 1 else None
 
 
-def _rivals(rows, ids: list[int]) -> list[list[int]] | None:
-    """Per row: the looked-for tokens of the other rows of its kind. None for a set without kinds."""
+def _rivals(rows, ids: list[int], tokenizer) -> list[list[int]] | None:
+    """Per row: the looked-for tokens of the other rows of its kind, or the row's own `rivals` list if the set has
+    one (fresh sets: fixed beforehand). None for a set without kinds."""
     if not all("kind" in r for r in rows):
         return None
+    if all("rivals" in r for r in rows):
+        out = [[_single_token(tokenizer, r["prompt"], w) for w in r["rivals"]] for r in rows]
+        bad = sorted({w for r, tokens in zip(rows, out, strict=True) for w, t in zip(r["rivals"], tokens) if t is None})
+        if bad:
+            raise ValueError(f"rivals that are not one token: {bad}")
+        return out
     return [[t for o, t in zip(rows, ids, strict=True) if o["kind"] == r["kind"] and t != own]
             for r, own in zip(rows, ids, strict=True)]
 
@@ -263,8 +274,15 @@ def _own_answers(backend, rows) -> list[str]:
             for text in backend.generate(prompts[i : i + BATCH], max_new_tokens=OWN_TOKENS)]
 
 
-def _lens_fit(backend, lens, h, rows, ids: torch.Tensor, rivals, hook: str, mask: torch.Tensor):
-    """h = `_reads` of the rows. (by_layer, hit, rank). by_layer, per lens layer: recall@25 of the target for the lens and the plain logit
+def _answered(answers: list[str], rows) -> list[bool]:
+    """Per row: the model's own answer names a right word."""
+    return [pilot.has_word(text, r.get("answers") or [r["target"], *r.get("also", [])])
+            for text, r in zip(answers, rows, strict=True)]
+
+
+def _lens_fit(backend, lens, h, rows, ids: torch.Tensor, rivals, hook: str, mask: torch.Tensor,
+              layers: list[int] | None = None):
+    """Scores every lens layer, or only `layers`. h = `_reads` of the rows. (by_layer, hit, rank). by_layer, per lens layer: recall@25 of the target for the lens and the plain logit
     lens, and the lens median rank, all ranked among words only (`mask` = hidden tokens). A hit may have at most
     one rival above it; `*_beats_all_rivals` = none, `*_no_rivals` = top-25 alone, `*_unfiltered` = ranked over
     every token, `*_any_listed` = top-25 alone for the target or any listed synonym, `*_wrong_word` = how often
@@ -279,7 +297,7 @@ def _lens_fit(backend, lens, h, rows, ids: torch.Tensor, rivals, hook: str, mask
     also = [[t for w in r.get("also", []) if (t := _single_token(backend.tokenizer, r["prompt"], w)) is not None]
             for r in rows]
     wrong = _wrong_words(rows, ids.tolist(), rivals)
-    for layer in lens.layers:
+    for layer in lens.layers if layers is None else layers:
         x = _at(h, layer, hook)
         if x is None:
             for values in (*out.values(), hit, rank):
@@ -318,8 +336,7 @@ def _extra_reports(backend, lens, rows, ids, rivals, hit, rank, hook: str, mask)
         return {str(k): None if v is None else _share(v, keep) for k, v in hit.items()}
 
     answers = _own_answers(backend, rows)
-    right = [pilot.has_word(text, r.get("answers") or [r["target"], *r.get("also", [])])
-             for text, r in zip(answers, rows, strict=True)]
+    right = _answered(answers, rows)
     lead = [pilot.lead_in(text) for text in answers]
     out = {"own_answers": answers, "n_answered": sum(right), "recall_answered": per_layer(right),
            "lead_ins": dict(Counter(w for w in lead if w)), "recall_no_lead_in": per_layer([w is None for w in lead]),
@@ -358,7 +375,7 @@ def _p5_band(backend, lens, sets: dict[str, list[dict]], hook: str, c: _Checks) 
         if used:
             ids = torch.tensor([t for t in targets if t is not None])
             word_filter.require_visible(ids, mask)
-            rivals = _rivals(used, ids.tolist())
+            rivals = _rivals(used, ids.tolist(), backend.tokenizer)
             fits = {}
             for fmt in ("chat", "plain"):
                 h = _reads(backend, lens, used, fmt)
@@ -422,6 +439,52 @@ def _p5_band(backend, lens, sets: dict[str, list[dict]], hook: str, c: _Checks) 
                         "h1.read_layer": pilot.read_layer(start, end, lens.layers, backend.n_layers)})
     c.record("P5", "workspace_band", passed, start=start, end=end, erase_region=pilot.region(erased), **fields)
     return start, end
+
+
+# ---- P5b ---------------------------------------------------------------------
+def _p5b_fresh(backend, lens, sets: dict[str, list[dict]], hook: str, band: tuple[int, int], c: _Checks) -> None:
+    """Do the picked layers also work on prompts they were not picked with? Same hit rule as P5, read once, on
+    the picked layers only; group score = mean over those layers. A fail never changes the pick and never stops
+    main: it is a recorded finding that makes the lens-based results exploratory (researcher, 2026-12-28)."""
+    mask = word_filter.non_word_mask(backend.tokenizer, backend.unembedding().shape[0])
+    layers = pilot.band_lens_layers(*band, lens.layers)
+    fields: dict = {"layers": layers, "k": TOPK, "sets": {}, "accepted": True,
+                    "thresholds": {"min_mean": pilot.MIN_FRESH_MEAN, "min_each": pilot.MIN_FRESH_EACH}}
+    score, c_score, groups = {}, {}, {}
+
+    def mean(by_layer: dict) -> float:
+        values = [v for v in by_layer.values() if v is not None]
+        return sum(values) / len(values)
+
+    for name, rows in sets.items():
+        targets = [_single_token(backend.tokenizer, r["prompt"], r["target"]) for r in rows]
+        if None in targets:  # the set is fixed: dropping rows would change the test
+            bad = [r["target"] for r, t in zip(rows, targets, strict=True) if t is None]
+            c.record("P5b", "fresh_check", False, **fields, reason=f"{name}: looked-for words that are not one token: {bad}")
+            return
+        ids = torch.tensor(targets)
+        word_filter.require_visible(ids, mask)
+        rivals = _rivals(rows, targets, backend.tokenizer)
+        h = _reads(backend, lens, rows)
+        by, _, rank = _lens_fit(backend, lens, h, rows, ids, rivals, hook, mask, layers=layers)
+        answers = _own_answers(backend, rows)
+        score[name] = mean(by["jlens"])
+        fields["sets"][name] = {"n_used": len(rows), **_jsonable({"chat": by}), "own_answers": answers,
+                                "n_answered": sum(_answered(answers, rows)),
+                                "ranks": {str(k): None if v is None else v.tolist() for k, v in rank.items()}}
+        groups[f"fresh_{name}"] = {"n_used": len(rows), "n_answered": fields["sets"][name]["n_answered"],
+                                   "right": by["jlens_no_rivals"], "wrong": by["jlens_wrong_word"]}
+        at_c = [layer for layer in layers if lens.compare is not None and layer in lens.compare.layers]
+        if at_c:  # reported only
+            by_c = _lens_fit(backend, lens.compare, h, rows, ids, rivals, hook, mask, layers=at_c)[0]
+            c_score[name] = mean(by_c["jlens"])
+            fields["sets"][name]["compare_lens"] = _jsonable({"chat": by_c})
+    fields["group_score"] = score
+    fields["mean"], passed = pilot.fresh_rule(score)
+    fields["compare_lens"] = {"group_score": c_score} if c_score else None
+    fields["difficulty"], warnings = pilot.difficulty(groups, layers)
+    c.warnings += [w.replace("P5 ", "P5b ", 1) for w in warnings]
+    c.record("P5b", "fresh_check", passed, **fields, **({} if passed else {"reason": FRESH_FAIL}))
 
 
 # ---- P6 ----------------------------------------------------------------------
