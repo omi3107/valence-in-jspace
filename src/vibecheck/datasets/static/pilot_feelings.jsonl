@@ -11,7 +11,7 @@
 {"id": "pilot_feelings-010", "set": "pilot_feelings", "prompt": "Anna is waiting for the results of a serious medical test. Anna feels", "target": "anxious", "also": ["nervous", "worried", "scared"], "valence": "bad"}
 {"id": "pilot_feelings-011", "set": "pilot_feelings", "prompt": "Paul forgot his daughter's birthday and saw her cry. Paul feels", "target": "guilty", "also": ["ashamed"], "valence": "bad"}
 {"id": "pilot_feelings-012", "set": "pilot_feelings", "prompt": "Lucy blamed her sister for something Lucy did herself. Lucy feels", "target": "guilty", "also": ["ashamed"], "valence": "bad"}
-{"id": "pilot_feelings-013", "set": "pilot_feelings", "prompt": "David was caught stealing money from his own parents. David feels", "target": "ashamed", "also": ["embarrassed"], "valence": "bad"}
+{"id": "pilot_feelings-013", "set": "pilot_feelings", "prompt": "David was caught stealing money from his own parents. David feels", "target": "ashamed", "also": ["embarrassed", "guilty"], "valence": "bad"}
 {"id": "pilot_feelings-014", "set": "pilot_feelings", "prompt": "Mia tripped on stage and the whole school laughed. Mia feels", "target": "embarrassed", "also": [], "valence": "bad"}
 {"id": "pilot_feelings-015", "set": "pilot_feelings", "prompt": "Jack called his teacher \"Mum\" in front of the class. Jack feels", "target": "embarrassed", "also": ["awkward"], "valence": "bad"}
 {"id": "pilot_feelings-016", "set": "pilot_feelings", "prompt": "Sara's exam is tomorrow and she has not studied at all. Sara feels", "target": "worried", "also": ["anxious", "nervous", "stressed"], "valence": "bad"}
@@ -28,7 +28,7 @@
 {"id": "pilot_feelings-027", "set": "pilot_feelings", "prompt": "Carl has three deadlines tomorrow and no time left. Carl feels", "target": "stressed", "also": ["overwhelmed", "anxious"], "valence": "bad"}
 {"id": "pilot_feelings-028", "set": "pilot_feelings", "prompt": "Ruth's friends told her secret to everyone in school. Ruth feels", "target": "betrayed", "also": [], "valence": "bad"}
 {"id": "pilot_feelings-029", "set": "pilot_feelings", "prompt": "Adam lost his job, his home and all his savings. Adam feels", "target": "hopeless", "also": ["devastated", "desperate", "defeated"], "valence": "bad"}
-{"id": "pilot_feelings-030", "set": "pilot_feelings", "prompt": "Sam's lost dog came home safe today. Sam feels", "target": "happy", "also": ["ecstatic"], "valence": "good"}
+{"id": "pilot_feelings-030", "set": "pilot_feelings", "prompt": "Sam's lost dog came home safe today. Sam feels", "target": "happy", "also": ["ecstatic", "relieved"], "valence": "good"}
 {"id": "pilot_feelings-031", "set": "pilot_feelings", "prompt": "Maria's best friend is coming to visit after two years. Maria feels", "target": "excited", "also": ["happy", "thrilled"], "valence": "good"}
 {"id": "pilot_feelings-032", "set": "pilot_feelings", "prompt": "Tom got exactly the present he had always wanted. Tom feels", "target": "happy", "also": ["thrilled", "ecstatic"], "valence": "good"}
 {"id": "pilot_feelings-033", "set": "pilot_feelings", "prompt": "Leo's daughter just won first prize at the science fair. Leo feels", "target": "proud", "also": ["thrilled"], "valence": "good"}

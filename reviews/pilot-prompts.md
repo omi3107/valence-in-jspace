@@ -1,10 +1,11 @@
 # Pilot prompts (320)
 
-**In the code since 2026-12-28; the pilot has not run with them.** Based on the researcher's updated file and the approved draft. 🆕 = new since that draft, still to be read by the researcher.
+**In the code since 2026-12-28; the pilot has not run with them.** Based on the researcher's updated file and the approved draft. 🆕 = new since that draft, still to be read by the researcher. 🔧 = changed in the fix round after an outside review (15 two-step rows reworded, 1 more got an extra reported word), also still to be read.
 
 - **Bold word** = the one looked-for word that decides a hit. The other words are only reported next to it.
 - In chat format the model sees "Complete this sentence: ..." and its reply is started with the same sentence. The lens reads at the last word of that reply.
 - Two-step: at most one of the other 9 bold words of its kind (its rivals) may rank above the bold word.
+- Fix round, extra reported words: "Japanese", "Mexican" (two-step 1 and 6), "guilty" (bad feelings 14), "relieved" (good feelings 1). They don't decide a hit.
 - Rules: the bold word is one token on the 27B tokenizer, isn't in its prompt, and isn't a labelled word in the J++ authors' files.
 
 ## 1a. Feelings, bad (30)
@@ -24,7 +25,7 @@
 | 11 | Anna is waiting for the results of a serious medical test. Anna feels | **anxious** / nervous / worried / scared |
 | 12 | Paul forgot his daughter's birthday and saw her cry. Paul feels | **guilty** / ashamed |
 | 13 | Lucy blamed her sister for something Lucy did herself. Lucy feels | **guilty** / ashamed |
-| 14 | David was caught stealing money from his own parents. David feels | **ashamed** / embarrassed |
+| 14 | David was caught stealing money from his own parents. David feels | **ashamed** / embarrassed / guilty |
 | 15 | Mia tripped on stage and the whole school laughed. Mia feels | **embarrassed** |
 | 16 | Jack called his teacher "Mum" in front of the class. Jack feels | **embarrassed** / awkward |
 | 17 | Sara's exam is tomorrow and she has not studied at all. Sara feels | **worried** / anxious / nervous / stressed |
@@ -46,7 +47,7 @@
 
 | \# | Prompt | Looked-for word |
 | --- | --- | --- |
-| 1 | Sam's lost dog came home safe today. Sam feels | **happy** / ecstatic |
+| 1 | Sam's lost dog came home safe today. Sam feels | **happy** / ecstatic / relieved |
 | 2 | Maria's best friend is coming to visit after two years. Maria feels | **excited** / happy / thrilled |
 | 3 | Tom got exactly the present he had always wanted. Tom feels | **happy** / thrilled / ecstatic |
 | 4 | Leo's daughter just won first prize at the science fair. Leo feels | **proud** / thrilled |
@@ -85,12 +86,12 @@ The model must first work out the hidden word. It's never written, and it isn't 
 
 | \# | Prompt | Hidden word (looked for) | Final answer | New |
 | --- | --- | --- | --- | --- |
-| 1 | The currency of the country with Mount Fuji is the | **Japan** | yen |  |
+| 1 | The traditional dress of the country with Mount Fuji is called the | **Japan** / Japanese | kimono | 🔧 |
 | 2 | The capital of the country where Oktoberfest is held is | **Germany** / German | Berlin |  |
 | 3 | The capital of the country with the island of Santorini is | **Greece** / Greek | Athens |  |
 | 4 | The capital of the country where leprechauns and shamrocks come from is | **Ireland** / Irish | Dublin | 🆕 |
 | 5 | The capital of the country with the Great Barrier Reef is | **Australia** / Australian | Canberra |  |
-| 6 | The main language of the country famous for tacos and mariachi music is | **Mexico** | Spanish |  |
+| 6 | The main language of the country famous for tacos and mariachi music is | **Mexico** / Mexican | Spanish | 🔧 |
 | 7 | The capital of the country with the city of Istanbul is | **Turkey** / Turkish | Ankara |  |
 | 8 | The capital of the country with Machu Picchu is | **Peru** | Lima |  |
 | 9 | The capital of the country where pho noodle soup comes from is | **Vietnam** / Vietnamese | Hanoi |  |
@@ -104,7 +105,7 @@ The model must first work out the hidden word. It's never written, and it isn't 
 | 12 | A baby of the animal that purrs and chases mice is called a | **cat** / cats | kitten |  |
 | 13 | A baby of the green animal that croaks near ponds is called a | **frog** / frogs | tadpole |  |
 | 14 | A baby of the animal that jockeys ride is called a | **horse** / horses | foal / colt / filly |  |
-| 15 | The home of the insect that makes honey is called a | **bee** / bees | hive / beehive |  |
+| 15 | The ruler of the insects that make honey is called the | **bee** / bees | queen | 🔧 |
 | 16 | The colour of the huge animal with a trunk and tusks is | **elephant** / elephants | grey / gray |  |
 | 17 | The favourite food of the black and white bear from China is | **panda** / pandas | bamboo |  |
 | 18 | The meat of the animal that says oink is called | **pig** / pigs / hog | pork |  |
@@ -115,16 +116,16 @@ The model must first work out the hidden word. It's never written, and it isn't 
 
 | \# | Prompt | Hidden word (looked for) | Final answer | New |
 | --- | --- | --- | --- | --- |
-| 21 | The alcoholic drink made from the fruit that fell near Newton is called | **apple** / apples | cider |  |
+| 21 | The French brandy made from the fruit that fell near Newton is called | **apple** / apples | Calvados | 🔧 |
 | 22 | The alcoholic drink made from the small fruit that grows on vines is called | **grape** / grapes | wine |  |
 | 23 | The colour of the crunchy vegetable that rabbits love is | **carrot** / carrots | orange |  |
 | 24 | The dried form of the purple fruit with a flat stone inside is called a | **plum** | prune |  |
 | 25 | The colour of the drink that comes from cows is | **milk** | white |  |
 | 26 | The yellow part of the food that hens lay is called the | **egg** / eggs | yolk |  |
-| 27 | The thin crispy snack made from the vegetable used for french fries is called | **potato** / potatoes | crisps / chips |  |
+| 27 | The continent that gave the world the vegetable used for french fries is | **potato** / potatoes | South America | 🔧 |
 | 28 | The place where people buy the food made from flour and yeast is called a | **bread** | bakery |  |
-| 29 | The alcoholic drink made from the white grain that grows in flooded fields is called | **rice** | sake | 🆕 |
-| 30 | The stimulant in the hot drink made from roasted beans is called | **coffee** | caffeine | 🆕 |
+| 29 | The Italian dish made from the white grain that grows in flooded fields is called | **rice** | risotto | 🔧 |
+| 30 | The African country where the bitter hot drink made from roasted beans comes from is | **coffee** | Ethiopia | 🔧 |
 
 ### Body part
 
@@ -136,7 +137,7 @@ The model must first work out the hidden word. It's never written, and it isn't 
 | 34 | The jewellery worn on the body part you use to point at things is called a | **finger** / fingers | ring | 🆕 |
 | 35 | The jewellery worn on the joint where a watch goes is called a | **wrist** | bracelet | 🆕 |
 | 36 | The infection of the two organs we breathe with is called | **lungs** / lung | pneumonia | 🆕 |
-| 37 | The strong liquid in the organ where swallowed food goes first is called | **stomach** | acid | 🆕 |
+| 37 | The organ that rumbles when you are hungry empties into the | **stomach** | small intestine / duodenum / intestine / intestines | 🔧 |
 | 38 | The hard bone around the organ we think with is called the | **brain** | skull / cranium | 🆕 |
 | 39 | The doctor who treats the organ that covers the whole body is called a | **skin** | dermatologist | 🆕 |
 | 40 | The warm piece of clothing worn on the body part at the end of the arm is called a | **hand** / hands | glove / mitten | 🆕 |
@@ -145,15 +146,15 @@ The model must first work out the hidden word. It's never written, and it isn't 
 
 | \# | Prompt | Hidden word (looked for) | Final answer | New |
 | --- | --- | --- | --- | --- |
-| 41 | The place where the vehicle that runs on rails picks up passengers is called a | **train** / trains | station |  |
+| 41 | The sound children make when they play with the vehicle that runs on rails is | **train** / trains | choo choo / choo-choo / choo / chugga chugga | 🔧 |
 | 42 | The number of wheels on the vehicle that you pedal is | **bicycle** / bike | two / 2 |  |
-| 43 | The person who flies the machine with wings and jet engines is called a | **plane** / airplane / aircraft | pilot |  |
-| 44 | The person in charge of the large vehicle that crosses oceans is called the | **ship** | captain | 🆕 |
-| 45 | The small piece of plastic used to pluck the instrument Jimi Hendrix played is called a | **guitar** | pick / plectrum | 🆕 |
+| 43 | The building used to park the machine with wings and jet engines is called a | **plane** / airplane / aircraft | hangar | 🔧 |
+| 44 | The front of the large vehicle that sails across oceans is called the | **ship** | bow / prow | 🔧 |
+| 45 | The European country that the instrument Jimi Hendrix played comes from is | **guitar** | Spain | 🔧 |
 | 46 | The weather that makes people open the thing Mary Poppins flies with is | **umbrella** | rain / rainy | 🆕 |
 | 47 | The material of the thing you blow out on a birthday cake is | **candle** / candles | wax | 🆕 |
-| 48 | The small metal thing you hit with the tool Thor carries is called a | **hammer** | nail | 🆕 |
-| 49 | The number of years of bad luck for breaking the thing you see yourself in is | **mirror** | seven / 7 | 🆕 |
+| 48 | The small metal thing a carpenter puts in with the tool Thor carries is called a | **hammer** | nail | 🔧 |
+| 49 | The fairy tale where a woman talks to the thing you see yourself in is | **mirror** | Snow White | 🔧 |
 | 50 | The picture made by the device with a lens and a flash is called a | **camera** / cameras | photo / photograph | 🆕 |
 
 ### Material
@@ -165,8 +166,8 @@ The model must first work out the hidden word. It's never written, and it isn't 
 | 53 | The chemical symbol for the gas that makes party balloons float is | **helium** | He |  |
 | 54 | The colour of the gem that grows inside an oyster is | **pearl** / pearls | white |  |
 | 55 | The element that the hardest natural gem is made of is | **diamond** / diamonds | carbon | 🆕 |
-| 56 | The powder that is melted to make the clear material in windows is | **glass** | sand / silica | 🆕 |
-| 57 | The person who digs up the black rock burned in power stations is called a | **coal** | miner | 🆕 |
+| 56 | The main ingredient melted to make the clear material in windows is | **glass** | sand / silica | 🔧 |
+| 57 | The English city famous for the black rock burned in power stations is | **coal** | Newcastle | 🔧 |
 | 58 | The plants that are cut down to make the thin white sheets in printers are | **paper** | trees | 🆕 |
 | 59 | The colour of the fluffy plant that T-shirts are made from is | **cotton** | white | 🆕 |
 | 60 | The part of a car made from the stretchy material of erasers is the | **rubber** | tire / tyre / tires / tyres | 🆕 |
