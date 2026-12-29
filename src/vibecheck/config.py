@@ -49,6 +49,7 @@ ALLOWED: dict[str, set[str]] = {
     "lens_compare": {"repo_id", "filename", "revision", "sha256"},  # ADR 0001: reported next to `lens`, never picks
     "band": {"start", "end", "ablate_layers", "min_recall",
              "min_layers", "fallback",  # P5 rule of 2026-12-26: shortest band; [start, end] when none passes
+             "erase_score",  # 2026-12-29: pilot P5 score, mean over the erased layers (trust gate for B and D)
              "min_recall_each"},  # 2026-12-28: each prompt group's own minimum
     "pilot": {"min_hook_agreement", "min_hook_margin", "min_swap_success",
               "accepted_p4_hook"},  # T12: go on past a failed P4 with this hook (still reported as failed)
@@ -173,6 +174,9 @@ def load_config(path: str | Path) -> Config:
     each = raw.get("band", {}).get("min_recall_each")
     if each is not None and not (type(each) in (int, float) and 0 <= each <= 1):
         raise ConfigError(f"band.min_recall_each must be between 0 and 1, got {each!r}")
+    score = raw.get("band", {}).get("erase_score")
+    if score is not None and not (type(score) in (int, float) and 0 <= score <= 1):
+        raise ConfigError(f"band.erase_score must be between 0 and 1, got {score!r}")
     if "lens_compare" in raw:
         for key in ("repo_id", "filename", "revision"):
             _get(raw, f"lens_compare.{key}")

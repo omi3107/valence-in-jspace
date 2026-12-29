@@ -486,3 +486,31 @@ def test_report_shows_the_edit_size_of_every_run():
     assert res["edit_size"]["size_run"]["D"] == 3.25
     md = an.render_md(res)
     assert "| D | 3.25" in md and "| E | 4.5" in md
+
+
+# ---- random controls of D and E, and the trust labels (researcher, 2026-12-25/29) ------------------------
+
+def _as_random(rows, source, run):
+    """Copies of `source`'s rows as 3 random directions of control run `run`."""
+    return [r | {"run": run, "random_dir": k, "variant": f"{run}#{k}"} for r in rows if r["variant"] == source
+            for k in range(3)]
+
+
+def test_d_and_e_are_compared_with_random_erases_of_their_own_size():
+    rows = make_rows(SAY_ONLY | {("self", "E"): {"act": 0.4}})
+    res = run(rows + _as_random(rows, "A", "RE"))
+    eff = res["effects"]["self"]["avoid"]
+    assert eff["E-RE"]["mean"] == pytest.approx(eff["E-A"]["mean"]) and "D-RE" in eff and "D-RD" not in eff
+    res = run(rows + _as_random(rows, "A", "RE") + _as_random(rows, "D", "RD"))
+    assert res["effects"]["self"]["avoid"]["D-RD"]["mean"] == pytest.approx(0) and "D-RE" not in res["effects"]["self"]["avoid"]
+
+
+def test_low_trust_is_flagged_with_its_reason_and_changes_no_grade():
+    rows = make_rows(BOTH)
+    rep = h3_report() | {"trust": {"labels": {"B": {"trust": "low", "reasons": ["can't tell: words rebuilt"]},
+                                              "D": {"trust": "normal", "reasons": []}}}}
+    res, plain = run(rows, report=rep), run(rows)
+    assert "run B is low-trust: can't tell: words rebuilt" in res["flags"]
+    assert res["grades"] == plain["grades"] and res["ladder"] == plain["ladder"]
+    md = an.render_md(res)
+    assert "| B | low | can't tell: words rebuilt |" in md and "| D | normal | all three checks passed |" in md

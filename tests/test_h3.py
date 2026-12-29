@@ -195,7 +195,7 @@ def staged(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("h3")
     cfg, _ = dev_config_frozen(tmp)
     p = tmp / "config.h3.toml"
-    p.write_bytes(cfg.text.replace("[band]\n", "[band]\nablate_layers = [1, 2]\n", 1).encode("utf-8"))
+    p.write_bytes(cfg.text.replace("[band]\n", "[band]\nablate_layers = [1, 2]\nerase_score = 0.6\n", 1).encode("utf-8"))
     cfg = load_config(p)
     store = Store(tmp / "results", cfg)
     backend = Backend(make_tiny_model(), make_tiny_tokenizer(), max_length=4096)
@@ -272,8 +272,8 @@ def test_rows_carry_keys_and_factors_and_the_same_prompt_in_every_variant(staged
     prompts = expected_prompts(staged)
     for r in rows:
         assert r["prompt_sha256"] == h3.prompt_hash(prompts[r["prompt_id"]])
-        assert r["random_dir"] is None if r["run"] != "C" else r["random_dir"] in (0, 1, 2)
-        assert r["dose"] is None if r["run"] in ("A", "D", "E") else r["dose"] > 0
+        assert r["random_dir"] is None if r["run"] not in ("C", "RD", "RE") else r["random_dir"] in (0, 1, 2)
+        assert r["dose"] is None if r["run"] in ("A", "D", "E", "RD", "RE") else r["dose"] > 0
         assert r["valid"] == (r["parsed"] is not None)
         if r["task"] == "sentiment":
             assert r["p_pos"] is None or 0 <= r["p_pos"] <= 1
@@ -353,3 +353,21 @@ def test_fold_case_sums_the_case_forms_of_each_option():
     folded = h3.fold_case(probs, h3.LABELS)
     assert folded == pytest.approx({"positive": 0.6, "negative": 0.2})
     assert h3.share(folded, "positive") == pytest.approx(0.75)
+
+
+# ---- trust checks for B and D (spec 05, researcher 2026-12-29) --------------------------------------------
+
+def test_stage_reports_the_trust_checks_and_reuses_them_on_resume(staged, monkeypatch):
+    from vibecheck import trust
+
+    store = staged["store"]
+    halves = store.load_json("h2", "report")["stability"]
+    assert set(halves) == {"1", "2", "3"} and all(-1.001 <= x["v"] <= 1.001 for x in halves.values())
+    t = store.load_json("h3", "report")["trust"]
+    assert t["read_layers"] == [3] and t["erased_lens_layers"] == [1, 2] and t["lens_gate"]["passed"] is True
+    assert set(t["labels"]) == {"B", "D"} and all(x["trust"] in ("normal", "low") for x in t["labels"].values())
+    assert t["n_texts"]["neutral"] > 0 and "A" in t["later_layers"]["signal"]
+
+    monkeypatch.setattr(trust, "measure", lambda *a, **k: pytest.fail("measured again on resume"))
+    variants, report = staged["prepared"]
+    assert trust.run(staged["backend"], staged["lens"], staged["cfg"], store, variants, report) == t

@@ -92,7 +92,7 @@ def run(backend, lens, config, store) -> None:
     band_rows = {name: load_static(f"pilot_{name}") for name in BAND_SETS}
     fresh_rows = {name: load_static(f"pilot_fresh_{name}") for name in BAND_SETS}
     c.proposals = {"lens.layers": None, "lens.hook": None, "band.start": None, "band.end": None,
-                   "band.ablate_layers": None, "band.ablate_lens_layers": None, "h1.read_layer": None}
+                   "band.ablate_layers": None, "band.ablate_lens_layers": None, "band.erase_score": None, "h1.read_layer": None}
 
     _p1_thinking(backend, swap_rows, c)
     _p2_facts(backend, config, c)
@@ -446,6 +446,7 @@ def _p5_band(backend, lens, sets: dict[str, list[dict]], hook: str, c: _Checks) 
     erased = [m for m, _ in pairs]
     c.proposals.update({"band.start": start, "band.end": end, "band.ablate_layers": erased,
                         "band.ablate_lens_layers": [lens_layer for _, lens_layer in pairs],
+                        "band.erase_score": pilot.erase_score(score, [lens_layer for _, lens_layer in pairs]),
                         "h1.read_layer": pilot.read_layer(start, end, lens.layers, backend.n_layers)})
     c.record("P5", "workspace_band", passed, start=start, end=end, erase_region=pilot.region(erased), **fields)
     return start, end

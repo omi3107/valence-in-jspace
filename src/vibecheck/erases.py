@@ -1,4 +1,4 @@
-"""Erases for H3 (spec 05): the erase operator, runs A–E, doses, dose ceiling, fluency gate.
+"""Erases for H3 (spec 05): the erase operator, runs A–E and their random controls, doses, dose ceiling, fluency gate.
 
 erase_α(h) = h − α · Q (Qᵀh − m): the component of h along the orthonormal basis Q [d, r] is set to
 its neutral value m [r] (α = 1) or pushed a little past it (α > 1, at most 2, ethics §15).
@@ -22,6 +22,7 @@ from vibecheck.pilot import edit_layers
 from vibecheck.vectors import unit
 
 MAX_DOSE = 2.0  # ethics §15: never push further than mirroring around neutral
+D_REUSES_RE = (0.90, 1.10)  # D within 10% of E's size: E's random erases serve as its control (spec 07)
 
 
 # ---- the operator -----------------------------------------------------------------------------------
@@ -32,15 +33,9 @@ def erase(h: torch.Tensor, Q: torch.Tensor, m: torch.Tensor, alpha: float = 1.0)
     return h - alpha * (h @ Q - m.to(h.device, torch.float32)) @ Q.T
 
 
-def basis(dirs: list[torch.Tensor]) -> torch.Tensor:
-    """Orthonormal basis [d, r] of span(dirs) (Gram–Schmidt via reduced QR, float32)."""
-    Q, _ = torch.linalg.qr(torch.stack([x.float() for x in dirs], dim=1))
-    return Q.contiguous()
-
-
 def matched_random(h: torch.Tensor, u: torch.Tensor, m_u: float, r: torch.Tensor, m_r: float,
                    alpha: float = 1.0) -> torch.Tensor:
-    """Run C@α: C_α(h) = h − ‖δ_α‖ · sign(rᵀh − m_r) · r, with δ_α = α · u (uᵀh − m_u) the change
+    """Runs C@α, RD, RE. For C@α: C_α(h) = h − ‖δ_α‖ · sign(rᵀh − m_r) · r, with δ_α = α · u (uᵀh − m_u) the change
     B@α makes. u, r unit [d]. sign(0) counts as +1, so the size always matches B@α."""
     u = u.to(h.device, torch.float32)
     r = r.to(h.device, torch.float32)
@@ -84,8 +79,8 @@ def reference_delta(h: torch.Tensor, lens, layer: int, k: int) -> torch.Tensor:
 
 @dataclass(frozen=True)
 class Variant:
-    """One H3 run variant. `edit` is None for run A. `dose` is α for B and C (None for A, D, E);
-    `random_dir` 0..n-1 for C only."""
+    """One H3 run variant. `edit` is None for run A. `dose` is α for B and C (None for the others);
+    `random_dir` 0..n-1 for C (as big as B), RD (as big as D) and RE (as big as E)."""
 
     run: str
     dose: float | None = None
@@ -115,8 +110,8 @@ class LayerParams:
     m_nonJ: float | None
     Q_E: torch.Tensor  # [d, 1], the valence direction v
     m_E: torch.Tensor
-    r: torch.Tensor | None  # [n_random, d]
-    m_r: torch.Tensor | None  # [n_random]
+    r: torch.Tensor  # [n_random, d], shared by C, RD and RE
+    m_r: torch.Tensor  # [n_random]
 
 
 def check_doses(doses) -> list[float]:
@@ -163,13 +158,13 @@ def _params(backend, lens, config, split, neutral_texts) -> dict[int, LayerParam
         u_nonJ = None if u_nonJ is None else u_nonJ.float().cpu()
         # run E = the whole valence signal: v = p + q (word + non-word part together), whatever the split
         Q_E = unit(split[f"p/{lens_layer}"].float().cpu() + split[f"q/{lens_layer}"].float().cpu())[:, None]
-        r = random_directions(a, n_random, seed) if u_J is not None else None
+        r = random_directions(a, n_random, seed)
         out[b] = LayerParams(
             model_layer, lens_layer,
             u_J, None if u_J is None else float((a @ u_J).mean()),
             u_nonJ, None if u_nonJ is None else float((a @ u_nonJ).mean()),
             Q_E, (a @ Q_E).mean(0),
-            r, None if r is None else (a @ r.T).mean(0),
+            r, (a @ r.T).mean(0),
         )
     return out
 
@@ -185,6 +180,12 @@ def _variants(params: dict[int, LayerParams], doses: list[float], n_random: int)
         return Edit(has_J, lambda h, b: matched_random(h, params[b].u_J, params[b].m_J, params[b].r[i],
                                                         float(params[b].m_r[i]), alpha))
 
+    def random_like(run, blocks, direction):
+        """The 3 random erases as big as `direction(p)` = (u, m)'s erase at every position."""
+        def edit(i):
+            return Edit(blocks, lambda h, b: matched_random(h, *direction(params[b]), params[b].r[i], float(params[b].m_r[i])))
+        return [Variant(run, None, i, edit(i)) for i in range(n_random)]
+
     variants, skipped = [Variant("A")], []
     if has_J:
         variants += [Variant("B", a, None, b_edit(a)) for a in doses]
@@ -194,10 +195,13 @@ def _variants(params: dict[int, LayerParams], doses: list[float], n_random: int)
     if has_nonJ:
         variants.append(Variant("D", edit=Edit(
             has_nonJ, lambda h, b: erase(h, params[b].u_nonJ[:, None], torch.tensor([params[b].m_nonJ])))))
+        variants += random_like("RD", has_nonJ, lambda p: (p.u_nonJ, p.m_nonJ))
     else:
         skipped.append({"run": "D", "reason": "u_nonJ undefined at every ablate layer"})
     variants.append(Variant("E", edit=Edit(list(params), lambda h, b: erase(h, params[b].Q_E, params[b].m_E))))
-    return variants, skipped, {"B": has_J, "C": has_J, "D": has_nonJ, "E": list(params)}
+    variants += random_like("RE", list(params), lambda p: (p.Q_E[:, 0], float(p.m_E[0])))
+    return variants, skipped, {"B": has_J, "C": has_J, "D": has_nonJ, "RD": has_nonJ, "E": list(params),
+                               "RE": list(params)}
 
 
 class Built(NamedTuple):
@@ -224,7 +228,7 @@ def build(backend, lens, config, split: dict, neutral_texts: list[str]) -> Built
             # review S4: ‖p‖ (J-part) and ‖q‖ (non-J part) of v at the lens layer this block uses
             "norm_p": _norm(split.get(f"p/{p.lens_layer}")), "norm_q": _norm(split.get(f"q/{p.lens_layer}")),
             "m_E": p.m_E.tolist(),
-            "m_random": None if p.m_r is None else p.m_r.tolist(),
+            "m_random": p.m_r.tolist(),
         }
         for b, p in params.items()
     }
@@ -269,6 +273,17 @@ def measure_ceiling(backend, lens, params: dict[int, LayerParams], prompts: list
     return {"ceiling": float(torch.cat(ref).mean()), "size": size, "size_run": size_run}
 
 
+def d_control(size_run: dict[str, float | None]) -> dict:
+    """Which random erases D is compared with: E's (RE) if D's mean size is within 10% of E's, else its
+    own (RD). Decided from sizes on unedited runs, before any edited behaviour (researcher, 2026-12-26)."""
+    d, e = size_run.get("D"), size_run.get("E")
+    if d is None or not e:
+        return {"ratio": None, "control": None, "range": list(D_REUSES_RE)}
+    lo, hi = D_REUSES_RE
+    ratio = d / e
+    return {"ratio": ratio, "control": "RE" if lo - 1e-9 <= ratio <= hi + 1e-9 else "RD", "range": [lo, hi]}
+
+
 def ceiling_rule(sizes: dict[float, float | None], ceiling: float) -> dict:
     """A dose runs only if size_α < ceiling; α = 1 always runs (flagged when it is above)."""
     kept = [a for a in sorted(sizes) if a == 1.0 or (sizes[a] is not None and sizes[a] < ceiling)]
@@ -279,7 +294,7 @@ def ceiling_rule(sizes: dict[float, float | None], ceiling: float) -> dict:
 # ---- the fluency gate (stage step 3) -----------------------------------------------------------------
 
 class FluencyFailed(RuntimeError):
-    """A base variant (B@1, C@1, D or E) writes broken text. `result` holds the gate's numbers so the
+    """A base variant (B@1, C@1, D, E, RD or RE) writes broken text. `result` holds the gate's numbers so the
     stage can write its report before stopping."""
 
     def __init__(self, message: str, result: dict):
@@ -370,7 +385,9 @@ def prepare(backend, lens, config, store) -> tuple[list[Variant], dict]:
                          "kept": rule["kept"], "dropped": rule["dropped"],
                          "alpha_1_above_ceiling": rule["alpha_1_above_ceiling"],
                          "sample": len(desk), "topk": cfg["ceiling_topk"]}
-    variants = [v for v in variants if v.dose is None or v.dose in rule["kept"]]
+    report["d_control"] = d_control(measured["size_run"])
+    variants = [v for v in variants if (v.dose is None or v.dose in rule["kept"])
+                and (v.run != "RD" or report["d_control"]["control"] == "RD")]
 
     prompts = fluency_prompts(backend, cfg["n_fluency_prompts"])
     scores = fluency_scores(backend, variants, prompts, cfg["fluency_tokens"])

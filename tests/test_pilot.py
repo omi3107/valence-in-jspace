@@ -353,6 +353,7 @@ def test_pilot_proposes_band_ablate_layers_read_layer_and_hook(backend, tmp_path
     assert report["proposals"] == {
         "lens.layers": [0, 1, 2, 3], "lens.hook": "block_output", "band.start": 0, "band.end": 2,
         "band.ablate_layers": [0], "band.ablate_lens_layers": [0], "h1.read_layer": 2,
+        "band.erase_score": pytest.approx(p5["score"]["0"], abs=1e-4),
     }
     assert set(p6["success"]) == {"1.0", "2.0"} and set(p6["control"]) == {"1.0", "2.0"}
     assert p6["edit_layers"] == [0] and len(p6["outputs"]["1.0"]) == 6

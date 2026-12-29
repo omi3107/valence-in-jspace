@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import torch
 
-from vibecheck import h1, hooks
+from vibecheck import h1, hooks, trust
 from vibecheck.activations import text_means
 from vibecheck.config import require_frozen
 from vibecheck.datasets.manifest import load_set
@@ -43,14 +43,22 @@ def run(backend, lens, config, store) -> None:
     a_casual, short_c = text_means(backend, [p["casual"] for p in pairs], blocks, skip)
 
     story_emotion = [s["emotion"] for s in stories]
-    means = []
-    for name in names:
-        idx = [i for i, e in enumerate(story_emotion) if e == name]
-        assert idx, f"emotion {name!r} has no kept stories"
-        means.append(a_story[idx].mean(0))
-    means = torch.stack(means)  # [k, L, d]
+
+    def emotion_means(keep) -> torch.Tensor:  # [k, L, d]
+        out = []
+        for name in names:
+            idx = [i for i in keep if story_emotion[i] == name]
+            assert idx, f"emotion {name!r} has no kept stories"
+            out.append(a_story[idx].mean(0))
+        return torch.stack(out)
+
+    means = emotion_means(range(len(story_emotion)))
+    halves = trust.story_halves(story_emotion, config["run"]["seed"])  # split stability (spec 05), read by h2
+    half_means = [emotion_means(half) for half in halves or ()]
 
     tensors, per_layer, warnings, valence = {}, {}, [], {}
+    if halves is None:
+        warnings.append("an emotion has a single story: split stability can't be checked")
     for i, layer in enumerate(layers):
         E = h1.emotion_vectors(means[:, i])
         val = h1.valence_direction(E, signs)
@@ -62,6 +70,8 @@ def run(backend, lens, config, store) -> None:
                             "H2's valence-vs-control comparison is weak here")
         tensors[f"valence/{layer}"] = val.v
         tensors[f"control/{layer}"] = c
+        for k, m in enumerate(half_means, start=1):
+            tensors[f"valence_half{k}/{layer}"] = h1.valence_direction(h1.emotion_vectors(m[:, i]), signs).v
         tensors[f"emotion_vectors/{layer}"] = E.float().contiguous()
         valence[layer] = val
         per_layer[str(layer)] = {"explained_variance": val.explained_variance, "sign_corr": val.sign_corr,

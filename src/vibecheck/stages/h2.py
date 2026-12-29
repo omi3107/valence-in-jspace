@@ -14,7 +14,7 @@ from __future__ import annotations
 import numpy as np
 import torch
 
-from vibecheck import h1, h2, hooks, word_filter
+from vibecheck import h1, h2, hooks, trust, word_filter
 from vibecheck.activations import text_residuals
 from vibecheck.config import require_frozen
 from vibecheck.datasets.manifest import load_set
@@ -109,7 +109,7 @@ def run(backend, lens, config, store) -> None:
         warnings.append(f"texts shorter than skip_tokens = {skip} (all their tokens used): {n_short}")
     neutral_acts = reads["neutral"][0]
 
-    tensors, per_layer = {}, {}
+    tensors, per_layer, stability = {}, {}, {}
     for j, layer in enumerate(layers):
         atoms = unit_rows(lens.vectors(layer))  # [V, d] float32, one layer at a time
         dev = atoms.device
@@ -117,6 +117,11 @@ def run(backend, lens, config, store) -> None:
         c = h2.split(directions[f"control/{layer}"].to(dev), atoms, cfg["k_max"], cfg["tol"])
         null = h2.null_directions(neutral_acts[:, j], cfg["n_random_null"], seed)
         null_r2 = [h2.split(x.to(dev), atoms, cfg["k_max"], cfg["tol"]).r2 for x in null]
+        if f"valence_half1/{layer}" in directions:  # split stability (spec 05): v from two halves of the stories
+            a, b = (h2.split(directions[f"valence_half{k}/{layer}"].to(dev), atoms, cfg["k_max"], cfg["tol"])
+                    for k in (1, 2))
+            stability[str(layer)] = {"v": trust.cosine(directions[f"valence_half1/{layer}"], directions[f"valence_half2/{layer}"]),
+                                     "u_J": trust.cosine(a.u_J, b.u_J), "u_nonJ": trust.cosine(a.u_nonJ, b.u_nonJ)}
         del atoms
         if v.u_J is not None:
             tensors[f"u_J/{layer}"] = v.u_J.cpu()
@@ -158,6 +163,7 @@ def run(backend, lens, config, store) -> None:
         "mean_text_tokens": {g: sum(reads[g][2]) / len(reads[g][2]) for g in groups},
         "n_short": n_short,
         "layers": per_layer,
+        "stability": stability or None,
         "grading": grading,
         "warnings": warnings,
     })

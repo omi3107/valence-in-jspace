@@ -152,7 +152,7 @@ def test_build_makes_every_variant_with_c_directions_shared_across_doses(backend
     lens = lens_on(backend, [0, 2])
     variants, report, _ = erases.build(backend, lens, toy_config(), toy_split([0, 2]), NEUTRAL)
     assert names(variants) == ["A", "B@1", "B@1.5", "B@2", *(f"C@{a}#{i}" for a in ("1", "1.5", "2") for i in range(3)),
-                               "D", "E"]
+                               "D", *(f"RD#{i}" for i in range(3)), "E", *(f"RE#{i}" for i in range(3))]
     assert variants[0].edit is None
     # model layer 1 uses lens layer 0 (nearest at or below), model layer 2 uses lens layer 2
     got = {k: (v["block"], v["lens_layer"]) for k, v in report["layers"].items()}
@@ -194,7 +194,7 @@ def test_edits_touch_only_the_mapped_ablate_blocks(backend, tiny_model):
 def test_u_j_undefined_at_every_layer_drops_b_c_and_lists_them(backend):
     lens = lens_on(backend, [0, 2])
     variants, report, _ = erases.build(backend, lens, toy_config(), toy_split([0, 2], u_j=False), NEUTRAL)
-    assert names(variants) == ["A", "D", "E"]  # E needs no split
+    assert {v.run for v in variants} == {"A", "D", "RD", "E", "RE"}  # E needs no split
     assert {s["run"] for s in report["skipped"]} == {"B", "C"}
 
 
@@ -206,7 +206,7 @@ def test_u_j_undefined_at_one_layer_drops_only_that_layer_from_b_c(backend):
     by = {v.name: v for v in variants}
     assert by["B@1"].edit.layers == by["C@1#0"].edit.layers == [2]
     assert by["D"].edit.layers == by["E"].edit.layers == [1, 2]
-    assert report["run_model_layers"] == {"B": [2], "C": [2], "D": [1, 2], "E": [1, 2]}
+    assert report["run_model_layers"] == {"B": [2], "C": [2], "D": [1, 2], "RD": [1, 2], "E": [1, 2], "RE": [1, 2]}
 
 
 @pytest.mark.parametrize("doses", [[1.0, 2.5], [1.5, 2.0], [1.0, 1.0], [0.5, 1.0]])
@@ -358,3 +358,31 @@ def test_report_lists_the_j_part_and_non_j_part_size_per_layer(backend):
     _, report, _ = erases.build(backend, lens, toy_config(), split, NEUTRAL)
     assert report["layers"]["1"]["norm_p"] == pytest.approx(0.6) and report["layers"]["1"]["norm_q"] == pytest.approx(0.8)
     assert report["layers"]["2"]["norm_p"] == pytest.approx(0.3)
+
+
+# ---- random erases as big as D's and E's (researcher, 2026-12-25/26) ------------------------------------
+
+def test_random_erases_of_d_and_e_match_their_size_at_every_position(backend):
+    built = erases.build(backend, lens_on(backend, [0, 2]), toy_config(), toy_split([0, 2]), NEUTRAL)
+    by = {v.name: v for v in built.variants}
+    h = torch.randn(3, 5, 64, generator=torch.Generator().manual_seed(8))
+    for run in ("D", "E"):
+        size = (by[run].edit.fn(h, 2) - h).norm(dim=-1)
+        moves = [by[f"R{run}#{i}"].edit.fn(h, 2) - h for i in range(3)]
+        for m in moves:
+            assert torch.allclose(m.norm(dim=-1), size, atol=1e-4)
+        assert not torch.allclose(moves[0], moves[1], atol=1e-3)
+
+
+@pytest.mark.parametrize("d, e, control, ratio", [
+    (0.95, 1.0, "RE", 0.95), (1.10, 1.0, "RE", 1.10), (0.90, 1.0, "RE", 0.90),
+    (0.89, 1.0, "RD", 0.89), (1.11, 1.0, "RD", 1.11), (None, 1.0, None, None)])
+def test_d_reuses_the_random_erases_of_e_only_within_ten_percent(d, e, control, ratio):
+    r = erases.d_control({"D": d, "E": e})
+    assert r["control"] == control and r["ratio"] == (None if ratio is None else pytest.approx(ratio))
+
+
+def test_prepare_keeps_ds_own_random_erases_only_when_needed(prepared):
+    _, _, variants, report = prepared
+    runs = {v.run for v in variants}
+    assert "RE" in runs and ("RD" in runs) == (report["d_control"]["control"] == "RD")

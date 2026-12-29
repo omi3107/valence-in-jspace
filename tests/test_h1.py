@@ -190,7 +190,7 @@ def h1_run(tmp_path_factory):
 def test_stage_saves_unit_float32_directions_per_band_layer(h1_run):
     cfg, store, backend = h1_run
     tensors = store.load_tensors("h1", "directions")
-    assert set(tensors) == {f"{kind}/{layer}" for kind in ("valence", "control", "emotion_vectors")
+    assert set(tensors) == {f"{kind}/{layer}" for kind in ("valence", "valence_half1", "valence_half2", "control", "emotion_vectors")
                             for layer in (1, 2, 3)}
     for layer in (1, 2, 3):
         for kind in ("valence", "control"):

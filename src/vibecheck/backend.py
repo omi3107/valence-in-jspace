@@ -83,8 +83,9 @@ class Backend:
 
     # ---- reading ---------------------------------------------------------
     @torch.no_grad()
-    def residuals(self, prompts: list[str], layers: list[int], positions: Positions = "last"):
-        """Block outputs at `layers`, float32, real (non-pad) tokens only.
+    def residuals(self, prompts: list[str], layers: list[int], positions: Positions = "last",
+                  edit: Edit | None = None):
+        """Block outputs at `layers`, float32, real (non-pad) tokens only; under `edit` if given.
 
         positions="all"  -> list of [n_layers, n_tokens, d] (one per prompt)
         positions="last" -> [n_prompts, n_layers, d] at the last prompt token
@@ -93,7 +94,7 @@ class Backend:
         if not prompts:
             return [] if positions == "all" else torch.zeros(0, len(layers), self.d_model)
         batch = self._encode(prompts)
-        with self._hooks(capture=layers) as seen:
+        with self._hooks(capture=layers, edit=edit) as seen:
             self.model(**batch, use_cache=False)
         stacked = torch.stack([seen[layer][0] for layer in layers], dim=1)  # [b, L, seq, d]
         lengths = batch["attention_mask"].sum(-1).tolist()

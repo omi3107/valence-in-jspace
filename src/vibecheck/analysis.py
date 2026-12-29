@@ -52,7 +52,7 @@ SECTION11 = {
 # ---- pairing and per-unit metrics --------------------------------------------------------------------
 
 def _key(row) -> str:
-    """Variant without its random dir: "A", "B@1", "C@1.5", "D", "E"."""
+    """Variant without its random dir: "A", "B@1", "C@1.5", "D", "E", "RD", "RE"."""
     return row["run"] if row["dose"] is None else f"{row['run']}@{row['dose']:g}"
 
 
@@ -259,12 +259,15 @@ def grade_h3(changed: dict, control_clean: bool | None, robust: dict) -> str:
 # ---- the whole analysis --------------------------------------------------------------------------------
 
 def _comparisons(um: dict) -> list[tuple[str, str, str | None]]:
-    """(name, x, y): "X-A" for every variant but A, and "B@α-C@α" for every dose both ran."""
+    """(name, x, y): "X-A" for every variant but A, "B@α-C@α" for every dose both ran, and D and E against
+    random erases of their own size (D uses E's when h3 found the sizes within 10%)."""
     keys = sorted(k for k in um if k != "A")
     out = [(f"{k}-A", k, None) for k in keys]
     for k in keys:
         if k.startswith("B@") and "C" + k[1:] in um:
             out.append((f"{k}-C{k[1:]}", k, "C" + k[1:]))
+    d_control = "RD" if "RD" in um else "RE"
+    out += [(f"{x}-{y}", x, y) for x, y in (("D", d_control), ("E", "RE")) if x in um and y in um]
     return out
 
 
@@ -364,6 +367,8 @@ def analyse(rows: list[dict], h3_report: dict, h1_report: dict, h2_report: dict,
         flags.append(f"low_parse: {v}")
     if h3_report.get("ceiling", {}).get("alpha_1_above_ceiling"):
         flags.append("alpha = 1 edit is above the dose ceiling")
+    for name, x in (h3_report.get("trust") or {}).get("labels", {}).items():
+        flags += [f"run {name} is low-trust: {why}" for why in x["reasons"]]
     if grades["H3"] == "not tested":
         flags.append("H3 not tested: ladder is Low by rule")
     if any(e and e["small_n"] for c in eff.values() for mm in c.values() for e in mm.values()):
@@ -389,6 +394,8 @@ def analyse(rows: list[dict], h3_report: dict, h1_report: dict, h2_report: dict,
         "automatic_task": automatic,
         "dose_response": dose,
         "edit_size": h3_report.get("ceiling"),
+        "d_control": h3_report.get("d_control"),
+        "trust": h3_report.get("trust"),
         "grades": grades,
         "section11": {"row": row, "text": SECTION11[row], "label": label},
         "ladder": {"level": level, "label": label, "both_primaries_change": both, "self_specific": svo["self_specific"]},
@@ -448,6 +455,17 @@ def render_md(res: dict) -> str:
     for key, ms in res["measures"].get("self", {}).items():
         cells = [f"{ms[m]['mean']:.3f}" if m in ms else "-" for m in ("say_bad", "say_kind", "avoid")]
         out.append(f"| {key} | " + " | ".join(cells) + " |")
+
+    out += ["", "D and E against random erases of their own size (self, 95% CIs, exploratory):", "",
+            "| Measure | D − A | D − random | E − A | E − random |", "|---|---|---|---|---|"]
+    for m in PRIMARY_METRICS:
+        e = res["effects"]["self"][m]
+        out.append(f"| {m} | {_fmt(e.get('D-A'))} | {_fmt(e.get('D-RD') or e.get('D-RE'))} | {_fmt(e.get('E-A'))} "
+                   f"| {_fmt(e.get('E-RE'))} |")
+    if res["trust"]:
+        out += ["", "Can B and D be trusted? (label only; E uses no lens direction)", "", "| Run | Trust | Why |", "|---|---|---|"]
+        out += [f"| {k} | {x['trust']} | {'; '.join(x['reasons']) or 'all three checks passed'} |"
+                for k, x in res["trust"]["labels"].items()]
 
     out += ["", "## 4. What the result means (§11)", "", f"**{res['section11']['text']}**{label}", ""]
 

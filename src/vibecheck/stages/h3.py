@@ -13,7 +13,7 @@ re-raised (no rows are written).
 
 from __future__ import annotations
 
-from vibecheck import erases, h3
+from vibecheck import erases, h3, trust
 from vibecheck.activations import BATCH
 from vibecheck.config import require_frozen
 from vibecheck.datasets.manifest import load_set
@@ -60,6 +60,8 @@ def run(backend, lens, config, store) -> None:
         store.save_json("h3", "report", e.report | {"stopped": "fluency"})
         raise
 
+    trust_report = trust.run(backend, lens, config, store, variants, report)  # labels B and D only, never stops
+
     done_rows, dropped = h3.read_resumable(store.path("h3", "outputs.jsonl"))
     done = {(r["prompt_id"], r["variant"]) for r in done_rows}
     jobs = _jobs(backend, desk, sentiment)
@@ -75,6 +77,7 @@ def run(backend, lens, config, store) -> None:
     rows = store.read_jsonl("h3", "outputs")
     names = [v.name for v in variants]
     report |= {
+        "trust": trust_report,
         "outputs": {"n_rows": len(rows), "n_prompts": {"desk": len(desk), "sentiment": len(sentiment)},
                     "max_new_tokens": cfg["max_new_tokens"], "counts": h3.counts(rows, names)},
         "parse_gate": h3.parse_gate(rows, names, cfg["min_parse_rate"]),

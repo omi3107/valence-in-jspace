@@ -11,13 +11,14 @@ from vibecheck import h1
 BATCH = 8  # prompts per forward pass; any value gives the same numbers (Backend batching is exact)
 
 
-def text_residuals(backend, texts: list[str], blocks: list[int], skip: int) -> Iterator[tuple[torch.Tensor, h1.Span]]:
+def text_residuals(backend, texts: list[str], blocks: list[int], skip: int,
+                   edit=None) -> Iterator[tuple[torch.Tensor, h1.Span]]:
     """(residuals [n_blocks, tokens, d], the text's own span from `skip` on) for each text, in order."""
     for i in range(0, len(texts), BATCH):
         chunk = texts[i : i + BATCH]
         prompts = [backend.build_prompt([{"role": "user", "content": t}], add_generation_prompt=False) for t in chunk]
         spans = [h1.story_span(backend.tokenizer, p, t, skip) for p, t in zip(prompts, chunk, strict=True)]
-        yield from zip(backend.residuals(prompts, blocks, positions="all"), spans, strict=True)
+        yield from zip(backend.residuals(prompts, blocks, positions="all", edit=edit), spans, strict=True)
 
 
 def text_means(backend, texts: list[str], blocks: list[int], skip: int) -> tuple[torch.Tensor, int]:

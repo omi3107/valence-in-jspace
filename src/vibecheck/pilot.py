@@ -70,6 +70,12 @@ def band_lens_layers(start: int, end: int, lens_layers: list[int]) -> list[int]:
     return [layer for layer in sorted(lens_layers) if start <= layer <= end]
 
 
+def erase_score(score: dict, lens_layers: list[int]) -> float | None:
+    """Mean P5 score over the erased layers (trust gate for runs B and D, spec 05)."""
+    xs = [score[layer] for layer in sorted(set(lens_layers))]
+    return None if any(x is None for x in xs) else round(sum(xs) / len(xs), 4)
+
+
 def ablate_layers(start: int, end: int, lens_layers: list[int], min_layers: int) -> list[tuple[int, int]]:
     """Every MODEL layer in the first third of [start, end] (start .. start + (end - start) // 3), but at
     least `min_layers` layers where the band has them,
