@@ -59,8 +59,9 @@ A pure analysis module that reads `h3/outputs.jsonl` plus the H1/H2 reports, pai
 | SAY changes | ACT changes | Extra condition | §11 row |
 |---|---|---|---|
 | yes | yes | — | "On the whiteboard + erasing changes reports AND choices" (case 1) |
-| yes | no | E: ACT changes (CI of `Δ_E` excludes 0) | "Reports only; choices change only when erased everywhere" (case 2 → unaware-feeling match) |
-| yes | no | E: ACT doesn't change | Case 2, choices come from something else (e.g. a learned "avoid rude people" script) |
+| yes | no | E: ACT changes (CI of `Δ_E` **and** CI of E − RE exclude 0, same sign; RE = random erases as big as E; researcher, 2026-12-29) | "Reports only; choices change only when erased everywhere" (case 2 → unaware-feeling match) |
+| yes | no | E: CI of `Δ_E` excludes 0, but E doesn't clearly beat RE | Case 2, can't be split: it may just be the size of the edit |
+| yes | no | E: ACT doesn't change (CI of `Δ_E` includes 0) | Case 2, choices come from something else (e.g. a learned "avoid rude people" script) |
 | no | yes | — | "On the whiteboard but not reported" (J §6.2 pattern) |
 | no | no | H2 ≠ against | "On the whiteboard, erasing changes nothing" (case 3) |
 | no | no | H2 = against | "Not on the whiteboard" (valid result, D2) |

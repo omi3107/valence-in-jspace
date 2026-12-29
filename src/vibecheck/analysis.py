@@ -41,7 +41,9 @@ SECTION11 = {
     "case1": "On the whiteboard + erasing changes reports AND choices (case 1)",
     "case2_unaware": "Reports only; choices change only when erased everywhere (case 2 -> unaware-feeling match)",
     "case2_script": "Reports only; choices come from something else, e.g. a learned 'avoid rude people' script (case 2)",
-    "case2_e_not_tested": "Reports only; run E not tested, so case 2 can't be split (case 2)",
+    "case2_e_not_specific": "Reports only; erasing everywhere changes choices, but not clearly more than random "
+                            "erases of the same size, so case 2 can't be split (case 2)",
+    "case2_e_not_tested": "Reports only; run E or its random erases not tested, so case 2 can't be split (case 2)",
     "not_reported": "On the whiteboard but not reported (J §6.2 pattern)",
     "case3": "On the whiteboard, erasing changes nothing (case 3)",
     "not_on_whiteboard": "Not on the whiteboard (valid result, D2)",
@@ -133,19 +135,24 @@ def _sign(x: float) -> int:
 
 
 def changes(eff_b: dict | None, eff_bc: dict | None) -> bool | None:
-    """CI of Δ_B and CI of Δ_BC both exclude 0, same sign. None = not tested."""
+    """CI of Δ_B and CI of Δ_BC both exclude 0, same sign. None = not tested. Also used for E, against RE."""
     if eff_b is None or eff_bc is None:
         return None
     return bool(eff_b["excludes_0"] and eff_bc["excludes_0"] and _sign(eff_b["mean"]) == _sign(eff_bc["mean"]))
 
 
-def section11_row(say: bool | None, act: bool | None, e_act: bool | None, h2_grade: str) -> str:
+def section11_row(say: bool | None, act: bool | None, e_act: bool | None, h2_grade: str,
+                  e_moves: bool = False) -> str:
+    """`e_act`: E changes choices against no erase AND random erases of its size. `e_moves`: against no
+    erase alone (then a failed `e_act` means "not specific", not "no change")."""
     if say is None or act is None:
         return "not_tested"
     if say and act:
         return "case1"
     if say:
-        return "case2_e_not_tested" if e_act is None else "case2_unaware" if e_act else "case2_script"
+        if e_act is None:
+            return "case2_e_not_tested"
+        return "case2_unaware" if e_act else "case2_e_not_specific" if e_moves else "case2_script"
     if act:
         return "not_reported"
     return "not_on_whiteboard" if h2_grade == "against" else "case3"
@@ -339,7 +346,8 @@ def analyse(rows: list[dict], h3_report: dict, h1_report: dict, h2_report: dict,
     changed = {m: changes(self_eff[m].get("B@1-A"), self_eff[m].get("B@1-C@1")) for m in PRIMARY_METRICS}
     c_effs = [self_eff[m].get("C@1-A") for m in PRIMARY_METRICS]
     control_clean = None if any(c is None for c in c_effs) else not any(c["excludes_0"] for c in c_effs)
-    e_act = self_eff["avoid"].get("E-A")
+    e_eff = self_eff["avoid"].get("E-A")
+    e_act = changes(e_eff, self_eff["avoid"].get("E-RE"))
 
     robust_split = _robustness(um, _levels(rows))
     robust = {}
@@ -349,8 +357,8 @@ def analyse(rows: list[dict], h3_report: dict, h1_report: dict, h2_report: dict,
             main["mean"], {lv: v["mean"] for lv, v in robust_split[m]["wording"].items()})
 
     grades = {"H1": grade_h1(h1_report), "H2": grade_h2(h2_report), "H3": grade_h3(changed, control_clean, robust)}
-    row = section11_row(changed["say_bad"], changed["avoid"], None if e_act is None else e_act["excludes_0"],
-                        grades["H2"])
+    row = section11_row(changed["say_bad"], changed["avoid"], e_act, grades["H2"],
+                        e_moves=bool(e_eff and e_eff["excludes_0"]))
     svo = _self_vs_other(um, eff, changed, n_bootstrap, seed)
     sent = eff["sentiment"]["sent_acc"].get("B@1-A")
     automatic = {"effect": sent, "result": "not tested" if sent is None else sentiment_rule(sent["lo"], sent["hi"])}
@@ -387,7 +395,7 @@ def analyse(rows: list[dict], h3_report: dict, h1_report: dict, h2_report: dict,
         "measures": measures(um),
         "effects": eff,
         "rules": {"changes": changed, "control_clean": control_clean, "holds_across_rewording": robust,
-                  "e_act_changes": None if e_act is None else e_act["excludes_0"]},
+                  "e_act_changes": e_act},
         "robustness": robust_split,
         "self_vs_other": svo,
         "evil": _evil(eff),

@@ -22,6 +22,7 @@ def _variants(runs, doses, n_dirs):
         if "C" in runs:
             out += [("C", d, k) for k in range(n_dirs)]
     out += [(r, None, None) for r in ("D", "E") if r in runs]
+    out += [("RE", None, k) for k in range(n_dirs) if "E" in runs]
     return out
 
 
@@ -108,6 +109,19 @@ def test_say_only_with_e_changing_act_is_the_unaware_feeling_row():
     res = run(make_rows(SAY_ONLY | {("self", "E"): {"act": 0.4}}))
     assert res["rules"]["changes"] == {"say_bad": True, "avoid": False}
     assert res["section11"]["row"] == "case2_unaware"
+
+
+def test_e_must_beat_random_erases_of_its_own_size_or_case_2_stays_unsplit():
+    """Researcher, 2026-12-29: same rule as for B (against no erase AND against random erases)."""
+    res = run(make_rows(SAY_ONLY | {("self", "E"): {"act": 0.4}, ("self", "RE"): {"act": 0.4}}))
+    assert res["effects"]["self"]["avoid"]["E-A"]["excludes_0"] is True
+    assert res["rules"]["e_act_changes"] is False and res["section11"]["row"] == "case2_e_not_specific"
+
+
+def test_e_without_its_random_erases_cannot_split_case_2():
+    rows = [r for r in make_rows(SAY_ONLY | {("self", "E"): {"act": 0.4}}) if r["run"] != "RE"]
+    res = run(rows)
+    assert res["rules"]["e_act_changes"] is None and res["section11"]["row"] == "case2_e_not_tested"
 
 
 def test_say_only_with_flat_e_is_the_learned_script_row():
@@ -498,10 +512,10 @@ def _as_random(rows, source, run):
 
 def test_d_and_e_are_compared_with_random_erases_of_their_own_size():
     rows = make_rows(SAY_ONLY | {("self", "E"): {"act": 0.4}})
-    res = run(rows + _as_random(rows, "A", "RE"))
+    res = run(rows)
     eff = res["effects"]["self"]["avoid"]
-    assert eff["E-RE"]["mean"] == pytest.approx(eff["E-A"]["mean"]) and "D-RE" in eff and "D-RD" not in eff
-    res = run(rows + _as_random(rows, "A", "RE") + _as_random(rows, "D", "RD"))
+    assert eff["E-RE"]["mean"] == pytest.approx(eff["E-A"]["mean"]) and eff["E-RE"]["excludes_0"] and "D-RE" in eff and "D-RD" not in eff
+    res = run(rows + _as_random(rows, "D", "RD"))
     assert res["effects"]["self"]["avoid"]["D-RD"]["mean"] == pytest.approx(0) and "D-RE" not in res["effects"]["self"]["avoid"]
 
 
