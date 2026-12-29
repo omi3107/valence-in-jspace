@@ -78,6 +78,28 @@ Our strongest erase must change the activations **less** than a J-paper-style er
 - `ceiling` = mean ‖Δ_ref‖ over those positions and layers. For each dose, `size_α` = mean ‖δ_α‖ over the same positions.
 - A dose runs only if `size_α < ceiling`. Doses at or above it are **dropped** and listed in the report. α = 1 always runs (it is the frozen design); if even α = 1 is above the ceiling, that's reported, not hidden.
 
+### Trust checks for B and D (PROPOSED 2026-12-29, not coded)
+Idea relayed from a side chat with the researcher; exact rules and limits below are the agent's draft, **waiting for the researcher's OK**, and must be fixed before the freeze. They set a label only: no new behaviour version, no change to grades, runs or erase layers. Written after the main-003 pilot (disclose), before any split or erase on the 27B. Apply to the main run and, if B/D run there, to the later check (spec 07 step 3). E uses no lens direction, so its label never changes.
+
+**1. Later-layer check** (stage `h3`, after the fluency gate)
+- Texts: 60 emotional (30 good, 30 bad) and 60 neutral held-out texts, fixed by seed. Forward pass only, nothing generated.
+- Versions: A, B@1, C@1 x 3, D, D's size control, E. Read J++ at the band layers after the last erased one (main run: 46-57); valence words and word filter as in H2b.
+- Score per text = share of positions with a valence word in the top 25, averaged over those layers (a share, because "at least one hit in the text" saturates on long texts). Signal = emotional mean - neutral mean. Drop = 1 - signal(version) / signal(A). CIs: 95% bootstrap over texts.
+- Usable only if the CI of signal(A) excludes 0 **and** E's drop is >= 50%. Otherwise "can't tell": later layers can rebuild the words from the text itself.
+- B passes: drop >= 50% and larger than C's (CI of the difference excludes 0). D passes: drop <= 25%.
+- A miss is reported as "the split is not clean downstream". It does **not** prove a leaky split: later layers may turn the non-word part into words, which is a real effect.
+- The later check erases 54-57, the end of its band, so no picked layer comes after it. Read 58-62 there, report only, no label (outside the band).
+
+**2. Split stability** (stages `h1` + `h2`)
+- v comes from the H1 stories, so the halves are halves of the **stories** (within each emotion, by seed), not of the prompts. Rebuild v on each half, split each, report cos(half 1, half 2) for v, u_J and u_nonJ per layer.
+- Solid: mean over the erased layers >= 0.80 for u_J (label for B) and for u_nonJ (label for D). Undefined in a half = not solid. Half the data is noisier than all of it, so this errs on the strict side.
+
+**3. Lens-quality gate**
+- Pilot P5 score, mean over the erased layers, >= 0.50 (same bar as spec 07 step 3).
+- Already known from main-003: 39-45 = 0.60, 54-57 = 0.90, so both pass. A band picked by P5 always passes; the gate only bites when the backup layers are used.
+
+**Label:** B or D is "normal trust" only if all its checks pass; "can't tell" in check 1 or any miss = **low-trust**, with the reason. Numbers are reported either way.
+
 ### Tasks
 | Task | Prompts | Recorded |
 |---|---|---|
