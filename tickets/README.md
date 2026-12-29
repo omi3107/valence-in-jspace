@@ -27,7 +27,7 @@ T01 ─┬─ T02 ─┬─ T04 ─┬─ T05 ─┐
      └─ T03 ─┼───────┼───────┘
              └─ T06 ─┘   (T06 needs T02, T03, T04; T11 also waits for T06)
 ```
-Frontier now: **T12** (`needs-info`: main-002 pilot done, P4 fail disclosed; researcher approves the proposals, then freeze → T13). Since 2026-12-27 the pilot re-run needs J++ Lens as main lens ([ADR 0001](../../docs/adr/0001-jpp-main-lens.md)); code not done, no ticket for it yet.
+Frontier now: **T12** (`needs-info`: main-002 pilot done, P4 fail disclosed; researcher approves the proposals, then freeze → T13). Since 2026-12-27 the pilot re-run needs J++ Lens as main lens ([ADR 0001](../../docs/adr/0001-jpp-main-lens.md)); code and config done (main-003, 2026-12-29); J++ download and re-run wait for the researcher's OK.
 
 ## Specs in the tracker
 | Spec | Status |

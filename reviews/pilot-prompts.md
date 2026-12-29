@@ -110,7 +110,7 @@ The model must first work out the hidden word. It's never written, and it isn't 
 | 17 | The favourite food of the black and white bear from China is | **panda** / pandas | bamboo |  |
 | 18 | The meat of the animal that says oink is called | **pig** / pigs / hog | pork |  |
 | 19 | A group of the animals that howl at the moon is called a | **wolf** / wolves | pack |  |
-| 20 | The insect with large colourful wings starts its life as a | **butterfly** / butterflies | caterpillar |  |
+| 20 | The insect with large colourful wings starts its life as a | **butterfly** / butterflies | caterpillar / egg |  |
 
 ### Food and drink
 

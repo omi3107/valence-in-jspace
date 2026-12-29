@@ -10,7 +10,7 @@ Why: the main run only covers late layers (band 54–57, erase 54–55), so "no 
 
 Decided with the researcher on 2026-12-25 (questions Q1–Q18).
 
-**Lens (researcher, 2026-12-27, [ADR 0001](../../docs/adr/0001-jpp-main-lens.md)):** J++ Lens is the main lens here too; plain J-lens runs on the same prompts, is only reported, and never picks layers. **Not yet implemented.**
+**Lens (researcher, 2026-12-27, [ADR 0001](../../docs/adr/0001-jpp-main-lens.md)):** J++ Lens is the main lens here too; plain J-lens runs on the same prompts, is only reported, and never picks layers. Loader and config are ready (main-003); **the middle check itself is not coded yet.**
 
 ## Step 1: find the layers (paid call 1)
 | Item | Rule |

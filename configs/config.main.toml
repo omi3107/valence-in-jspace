@@ -5,7 +5,7 @@
 # Keys marked "set after pilot" are left out until the pilot proposes them.
 
 [run]
-run_id = "main-002"          # main-001 = first pilot, failed P4 (2026-12-10)
+run_id = "main-003"          # main-001, main-002 = first pilots with plain J-lens, failed P4 (2026-12-10)
 mode = "main"
 frozen = false
 seed = 20261127
@@ -21,16 +21,25 @@ greedy = true
 [store]
 root = "/cache/results"      # Modal volume
 
-[lens]
+[lens]                       # main lens: J++ (ADR 0001)
 kind = "file"
 repo_id = "neuronpedia/jacobian-lens"
-filename = "qwen3.6-27b/jlens/Salesforce-wikitext/Qwen3.6-27B_jacobian_lens_n1000.pt"
-revision = "d2527c3cdbaa60dd4b65cbca1604921f044e989a"
+filename = "qwen3.6-27b/jpp/Salesforce-wikitext/Qwen3.6-27B_jpp_lens.pt"
+revision = "d1ea7bb7513efd4bb8469acc2466e2a35c9d9b33"
+sha256 = "bbef480b41028e156c4aa3c334ad32d1b76a4017ef3a7245eecf776bf2b58f8f"
 # layers = [...]             # set after pilot (read from the lens file)
 # hook = "block_output"      # set after pilot (P4)
 
+[lens_compare]               # plain J-lens: reported only, never picks layers
+repo_id = "neuronpedia/jacobian-lens"
+filename = "qwen3.6-27b/jlens/Salesforce-wikitext/Qwen3.6-27B_jacobian_lens_n1000.pt"
+revision = "d2527c3cdbaa60dd4b65cbca1604921f044e989a"
+
 [band]
-min_recall = 0.5             # PROPOSED (P5 rule)
+min_recall = 0.5             # P5: mean of feelings and two-step
+min_recall_each = 0.25       # P5: each group
+min_layers = 4               # shortest band; also the fewest layers to erase
+fallback = [54, 57]          # no band passes: use these, P5 stays a fail
 # start = ..., end = ..., ablate_layers = [...]   # set after pilot
 
 [pilot]

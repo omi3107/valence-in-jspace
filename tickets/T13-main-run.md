@@ -38,3 +38,4 @@ The real experiment, one stage at a time in order: `data` → `h1` → `h2` → 
 - 2026-12-26 (researcher): middle vs. late reading, no ranking, wording and claim fixed in `specs/07-middle-layers.md` ("Reading both results").
 - 2026-12-26 (relayed from a side chat with the researcher): middle check gets an optional step 3 (B, C × 3, D), over the $27 cap for now; see `specs/07-middle-layers.md`.
 - 2026-12-27 (researcher): **J++ Lens is the main lens** for H2, erases B, C-matching and D, and the middle-layer check; plain J-lens is a comparison only ([ADR 0001](../../docs/adr/0001-jpp-main-lens.md)). Thresholds unchanged. Not implemented yet; must be in before the freeze. Version E's definition is open (tracker §5). Write-up: disclose the switch after the first pilot.
+- 2026-12-29: J++ loader and config done (main-003). Still to code before the freeze: 3 random erases matched to E, D's size control, middle-layer check.
