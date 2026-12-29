@@ -1,7 +1,7 @@
 # 00 — Overview: core experiment H1–H3
 
 > **Status:** ready-for-agent · **Written:** 2026-11-27 · **Source of truth:** `01-approach/research-approach.md` (v3, frozen). If a spec and the approach file disagree, the approach file wins. Raise the conflict, don't guess.
-> **Lens (2026-12-27, [ADR 0001](../../docs/adr/0001-jpp-main-lens.md)):** J++ Lens is the main lens, plain J-lens the comparison (replaces D8). "J-lens" / "J-space" in our own tests now mean J++ unless a line says plain. In code and `config.main.toml` (main-003) since 2026-12-29; J++ file not downloaded or loaded yet.
+> **Lens (2026-12-27, [ADR 0001](../../docs/adr/0001-jpp-main-lens.md)):** J++ Lens is the main lens, plain J-lens the comparison (replaces D8). "J-lens" / "J-space" in our own tests now mean J++ unless a line says plain. In code and `config.main.toml` (main-003) since 2026-12-29; J++ file loaded on the 27B in the main-003 pilot.
 > **Scope:** H1–H3 only (D4). H4–H6 and the extras are **not** built.
 
 ## 1. The question in one flow

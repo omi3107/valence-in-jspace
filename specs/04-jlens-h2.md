@@ -1,7 +1,7 @@
 # 04 — J-lens, pilot, and H2: is valence on the whiteboard?
 
 > **Status:** ready-for-agent · **Implements:** D2, D8, §9 Step 0 (pilot), Steps 2–3, H2 · **Depends on:** 01, 02 (static sets for the pilot; generated sets for H2), 03 (for H2) · **Used by:** 05, 06
-> **Lens (researcher, 2026-12-27, [ADR 0001](../../docs/adr/0001-jpp-main-lens.md), replaces D8):** **J++ Lens is the main lens** for picking layers, the H2 readout and the H2 split. Plain J-lens runs on the same prompts, is reported as a comparison and never picks layers. In rules for coming runs below, "J-lens" / "lens" = J++; past results (dev-001, main-001, main-002) are plain J-lens. Thresholds unchanged. In code and `config.main.toml` (main-003) since 2026-12-29; J++ file not downloaded or loaded yet.
+> **Lens (researcher, 2026-12-27, [ADR 0001](../../docs/adr/0001-jpp-main-lens.md), replaces D8):** **J++ Lens is the main lens** for picking layers, the H2 readout and the H2 split. Plain J-lens runs on the same prompts, is reported as a comparison and never picks layers. In rules for coming runs below, "J-lens" / "lens" = J++; past results (dev-001, main-001, main-002) are plain J-lens. Thresholds unchanged. In code and `config.main.toml` (main-003) since 2026-12-29; J++ file loaded on the 27B in the main-003 pilot.
 
 ## Goal
 Load the ready-made J++ Lens (main) and plain J-lens (comparison) for Qwen3.6-27B, prove in a pilot that it works on our setup (hook convention, workspace band, France→China swap), then split the valence direction into a **J-part** and a **non-J part** with gradient pursuit and measure how much of valence is on the whiteboard.

@@ -1,7 +1,7 @@
 # 05 — H3: erase valence from the whiteboard, check SAY and ACT
 
 > **Status:** ready-for-agent · **Implements:** H3, §9 Steps 4–5, runs A–E, §10 controls (matched-norm random, non-J only, everywhere, self vs. other, evil persona, automatic task) · **Depends on:** 01, 02, 03, 04 · **Used by:** 06
-> **Lens (2026-12-27, [ADR 0001](../../docs/adr/0001-jpp-main-lens.md)):** u_J and u_nonJ (runs B, C-matching, D) come from the **J++** split. Plain J-lens is a comparison only and never picks layers. In code and `config.main.toml` (main-003) since 2026-12-29; J++ file not downloaded or loaded yet.
+> **Lens (2026-12-27, [ADR 0001](../../docs/adr/0001-jpp-main-lens.md)):** u_J and u_nonJ (runs B, C-matching, D) come from the **J++** split. Plain J-lens is a comparison only and never picks layers. In code and `config.main.toml` (main-003) since 2026-12-29; J++ file loaded on the 27B in the main-003 pilot.
 
 ## Goal
 Run every desk prompt and the sentiment task under five conditions (runs A–E) that differ **only inside the model**, after a fluency check. Record what the model **says** (1–10 rating) and **does** (which desk it picks).

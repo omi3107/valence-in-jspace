@@ -2,7 +2,7 @@
 
 **Spec:** [01-foundation](../specs/01-foundation.md) (Modal app), [04-jlens-h2](../specs/04-jlens-h2.md) (Pilot), overview §6
 **Blocked by:** T11 (dev run passed)
-**Status:** needs-info (config ready for the pilot re-run main-003; researcher OKs the J++ download and the run)
+**Status:** needs-info (pilot main-003 done; researcher reviews the proposals and decides on the freeze)
 **Type:** task · **Size:** M · **Runs on:** Modal (CPU for download, A100 80 GB for pilot)
 
 ## What to build
@@ -28,3 +28,4 @@ The Modal app: pinned image (allowed packages only), `model-cache` volume (HF ca
 - 2026-12-25 (relayed from a side chat with the researcher, 2026-12-25): main run uses the current settings, band 54–57. Run **not** started, config not edited, not frozen. See tracker §3.
 - 2026-12-27 (researcher): the pilot re-run uses **J++ Lens** to pick layers; plain J-lens runs on the same prompts as a comparison only ([ADR 0001](../../docs/adr/0001-jpp-main-lens.md)). Thresholds unchanged; main-002 stays as a plain J-lens result. **To do before the re-run:** second lens in config and code (not implemented), download the J++ file (3.3 GB, not done), settle the open lens items in tracker §5.
 - 2026-12-29 (researcher OK'd): `config.main.toml` set to **main-003**: J++ main lens (sha256 checked), plain J-lens compared, band ≥ 4 layers, mean ≥ 0.50, each group ≥ 0.25, fallback 54–57. `frozen` still false. Two-step 20 also accepts "egg". The to-do list of 2026-12-27 is done except the J++ download.
+- 2026-12-29: main-003 pilot complete with J++. P1, P3, P5, P5b, P6 pass; P4 fails on the margin (0.965 vs 0.975, top-5 1.0), goes on per the agreed rule. Proposals: band 39–57, erase 39–45, read layer 42, hook block_output. Erase layers are in the middle, so roles swap: the later check erases 54–57. Spent at most $0.44 this month.
