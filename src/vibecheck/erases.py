@@ -144,8 +144,8 @@ def neutral_activations(backend, texts: list[str], blocks: list[int], skip: int)
     return text_means(backend, texts, blocks, skip)[0]
 
 
-def _params(backend, lens, config, split, neutral_texts) -> dict[int, LayerParams]:
-    mapping = layer_map(config["band"]["ablate_layers"], lens.layers, hooks.hook_of(config))
+def _params(backend, lens, config, split, neutral_texts, ablate_layers) -> dict[int, LayerParams]:
+    mapping = layer_map(ablate_layers, lens.layers, hooks.hook_of(config))
     blocks = list(mapping)
     acts = neutral_activations(backend, neutral_texts, blocks, config["h1"]["skip_tokens"])
     n_random, seed = config["h3"]["n_random_dirs"], config["run"]["seed"]
@@ -214,11 +214,12 @@ def _norm(t: torch.Tensor | None) -> float | None:
     return None if t is None else float(t.float().norm())
 
 
-def build(backend, lens, config, split: dict, neutral_texts: list[str]) -> Built:
+def build(backend, lens, config, split: dict, neutral_texts: list[str], ablate_layers=None) -> Built:
     """Stage step 1: every variant's Edit from the saved H2 split + config, and the skipped runs.
-    Neutral means m are read at each edited block on `neutral_texts`."""
+    Neutral means m are read at each edited block on `neutral_texts`. `ablate_layers`: default
+    `band.ablate_layers`; the later check (spec 07) passes its own."""
     doses = check_doses(config["h3"]["doses"])
-    params = _params(backend, lens, config, split, neutral_texts)
+    params = _params(backend, lens, config, split, neutral_texts, ablate_layers or config["band"]["ablate_layers"])
     variants, skipped, run_blocks = _variants(params, doses, config["h3"]["n_random_dirs"])
     layers = {
         str(p.model_layer): {
@@ -359,11 +360,12 @@ def _dose_key(a: float) -> str:
     return f"{a:g}"
 
 
-def prepare(backend, lens, config, store) -> tuple[list[Variant], dict]:
+def prepare(backend, lens, config, store, ablate_layers=None, runs=None) -> tuple[list[Variant], dict]:
     """Stage steps 1–3: build every variant from `h2/split` + config, apply the dose ceiling, run the
     fluency gate. Returns the variants to run (A first) and the report part for `h3/report.json`.
 
-    Raises FluencyFailed when a base variant fails; its `.report` is this report so far."""
+    `runs` (later check, spec 07): only these runs next to A, at dose 1. Raises FluencyFailed when a base
+    variant fails; its `.report` is this report so far."""
     from vibecheck.datasets.manifest import load_set
 
     cfg = config["h3"]
@@ -373,7 +375,7 @@ def prepare(backend, lens, config, store) -> tuple[list[Variant], dict]:
     if backend is None or lens is None:
         raise ValueError("H3 erases need a Backend and a Lens")
 
-    variants, report, params = build(backend, lens, config, split, neutral)
+    variants, report, params = build(backend, lens, config, split, neutral, ablate_layers)
     doses = check_doses(cfg["doses"])
 
     measured = measure_ceiling(backend, lens, params, [backend.build_prompt(r["messages"]) for r in desk],
@@ -388,6 +390,8 @@ def prepare(backend, lens, config, store) -> tuple[list[Variant], dict]:
     report["d_control"] = d_control(measured["size_run"])
     variants = [v for v in variants if (v.dose is None or v.dose in rule["kept"])
                 and (v.run != "RD" or report["d_control"]["control"] == "RD")]
+    if runs is not None:
+        variants = [v for v in variants if v.run == "A" or (v.run in runs and v.dose in (None, 1.0))]
 
     prompts = fluency_prompts(backend, cfg["n_fluency_prompts"])
     scores = fluency_scores(backend, variants, prompts, cfg["fluency_tokens"])

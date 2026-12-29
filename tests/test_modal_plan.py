@@ -36,10 +36,10 @@ enable_thinking = false
 def test_every_function_declares_a_timeout_and_download_has_no_gpu():
     specs = plan.function_specs(load_config(MAIN))
 
-    assert set(specs) == {"download", "pilot", "data", "h1", "h2", "h3"}
+    assert set(specs) == {"download", "pilot", "data", "h1", "h2", "h3", "later", "later_split"}
     assert all(isinstance(s["timeout"], int) and s["timeout"] > 0 for s in specs.values())
     assert specs["download"]["gpu"] is None and specs["download"]["timeout"] == 3600
-    for stage in ("pilot", "data", "h1", "h2"):
+    for stage in ("pilot", "data", "h1", "h2", "later", "later_split"):
         assert specs[stage] == {"gpu": "A100-80GB", "timeout": 3600}
     assert specs["h3"] == {"gpu": "A100-80GB", "timeout": 7200}
 
@@ -80,7 +80,7 @@ def test_the_modal_app_wires_each_function_to_its_own_spec_and_stage():
 
 
 # ---- ticket test 3: one stage per call -------------------------------------------------
-@pytest.mark.parametrize("stage", ["download", "pilot", "data", "h1", "h2", "h3"])
+@pytest.mark.parametrize("stage", ["download", "pilot", "data", "h1", "h2", "h3", "later", "later_split"])
 def test_entrypoint_accepts_one_modal_stage(stage):
     assert plan.one_stage(stage) == stage
 
@@ -192,7 +192,7 @@ def test_stage_rate_prices_each_function_at_its_hard_limits():
     assert gpu["cpu"][1] == 4 and gpu["memory"][1] == 65536 and cpu["cpu"][1] == 4 and cpu["memory"][1] == 8192
     assert plan.stage_rate("pilot") == pytest.approx(plan.usd_per_hour("A100-80GB", memory_gib=64, cores=4))
     assert plan.stage_rate("download") == pytest.approx(plan.usd_per_hour(None, memory_gib=8, cores=4))
-    assert all(plan.stage_rate(s) == plan.stage_rate("pilot") for s in ("data", "h1", "h2", "h3"))
+    assert all(plan.stage_rate(s) == plan.stage_rate("pilot") for s in ("data", "h1", "h2", "h3", "later", "later_split"))
 
 
 def test_unknown_gpu_has_no_price_so_the_guard_refuses_it():

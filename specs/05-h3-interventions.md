@@ -94,14 +94,14 @@ Three checks, added by the researcher; limits are judgement, not from a paper. T
   - **Pass:** everything else (drop <= 25%).
   - 10-point gap and this "can't tell" case: researcher, 2026-12-29 (relayed from a side chat), before any erase on the 27B.
 - A miss is reported as "the split is not clean downstream". It does **not** prove a leaky split: later layers may turn the non-word part into words, which is a real effect.
-- The later check erases 54-57, the end of its band, so no picked layer comes after it. Read 58-62 there, report only, no label (outside the band; not coded yet).
+- The later check erases 54-57, the end of its band, so no picked layer comes after it. 58-62 are read there, report only, no label (outside the band; `trust.past_band`). So B and D are always low-trust there.
 
 **2. Split stability** (stages `h1` + `h2`)
 - v comes from the H1 stories, so the halves are halves of the **stories** (within each emotion, by seed), not of the prompts. Rebuild v on each half, split each, report cos(half 1, half 2) for v, u_J and u_nonJ per layer.
 - Solid: mean over the erased layers >= 0.80 for u_J (label for B) and for u_nonJ (label for D). Undefined in a half = not solid. Half the data is noisier than all of it, so this errs on the strict side.
 
 **3. Lens-quality gate**
-- Pilot P5 score, mean over the erased layers, >= 0.50 (same bar as spec 07 step 3). Read from `band.erase_score` in the config (the pilot now proposes it).
+- Pilot P5 score, mean over the erased layers, >= 0.50 (same bar as spec 07 step 2). Read from `band.erase_score` in the config (the pilot now proposes it).
 - Already known from main-003: 39-45 = 0.60, 54-57 = 0.90, so both pass. A band picked by P5 always passes; the gate only bites when the backup layers are used.
 
 **Label:** B or D is "normal trust" only if all its checks pass; "can't tell" in check 1 or any miss = **low-trust**, with the reason. Numbers are reported either way.

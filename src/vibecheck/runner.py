@@ -17,14 +17,16 @@ from vibecheck.store import Store
 
 # Run order (overview §6). `fit_lens` is dev only (T11): the main run skips it.
 STAGES: tuple[str, ...] = ("download", "fit_lens", "pilot", "data", "h1", "h2", "h3", "analysis")
+# The later check (spec 07): after h3, each with its own OK; `analysis` reads them when they exist.
+EXTRA_STAGES: tuple[str, ...] = ("later", "later_split")
 
 # Only these may run before the researcher freezes the config.
 UNFROZEN_OK = frozenset({"download", "fit_lens", "pilot"})
 
 
 def run_stage(name: str, config: Config, store: Store, backend=None, lens=None) -> None:
-    if name not in STAGES:
-        raise ValueError(f"unknown stage {name!r}; stages are {', '.join(STAGES)}")
+    if name not in STAGES + EXTRA_STAGES:
+        raise ValueError(f"unknown stage {name!r}; stages are {', '.join(STAGES + EXTRA_STAGES)}")
     if name not in UNFROZEN_OK:
         require_frozen(config)
     module = importlib.import_module(f"vibecheck.stages.{name}")
@@ -33,7 +35,7 @@ def run_stage(name: str, config: Config, store: Store, backend=None, lens=None) 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Run one pipeline stage.")
-    parser.add_argument("--stage", required=True, choices=STAGES)
+    parser.add_argument("--stage", required=True, choices=STAGES + EXTRA_STAGES)
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--root", type=Path, default=None,
                         help="results root; default: store.root from the config, else ./results")

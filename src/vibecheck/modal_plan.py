@@ -18,7 +18,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-MODAL_STAGES: tuple[str, ...] = ("download", "pilot", "data", "h1", "h2", "h3")
+MODAL_STAGES: tuple[str, ...] = ("download", "pilot", "data", "h1", "h2", "h3", "later", "later_split")
 GPU_DEFAULT = "A100-80GB"
 TIMEOUT_DEFAULT = 3600       # spec 01: 1 h per function
 H3_TIMEOUT_DEFAULT = 7200    # spec 01: h3 2 h
@@ -42,7 +42,7 @@ RESOURCES = {
 # ---- progress on the volume ----------------------------------------------------------------
 CHECKPOINT_EVERY_S = 60.0    # save appended rows to the volume at most this often
 STOP_MARGIN_S = 300.0        # a resumable stage stops itself this long before Modal would kill it
-RESUMABLE = frozenset({"h3"})  # skips rows already written; other stages start over
+RESUMABLE = frozenset({"h3", "later", "later_split"})  # skips rows already written; other stages start over
 
 
 class TimeUp(RuntimeError):
@@ -62,7 +62,7 @@ def function_specs(config) -> dict[str, dict]:
     gpu = m.get("gpu", GPU_DEFAULT)
     t = int(m.get("timeout_s", TIMEOUT_DEFAULT))
     specs = {"download": {"gpu": None, "timeout": DOWNLOAD_TIMEOUT}}
-    for stage in ("pilot", "data", "h1", "h2"):
+    for stage in ("pilot", "data", "h1", "h2", "later", "later_split"):
         specs[stage] = {"gpu": gpu, "timeout": t}
     specs["h3"] = {"gpu": gpu, "timeout": int(m.get("h3_timeout_s", H3_TIMEOUT_DEFAULT))}
     return specs

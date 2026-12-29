@@ -430,7 +430,8 @@ def _fmt(e: dict | None) -> str:
     return f"{e['mean']:+.3f} [{e['lo']:+.3f}, {e['hi']:+.3f}] n={e['n']}{flag}"
 
 
-def render_md(res: dict) -> str:
+def render_md(res: dict, regions: str = "") -> str:
+    """`regions`: section 7 (later.render), placed before the flags."""
     out = []
     if res["dev"]:
         out += [f"# {DEV_BANNER}", ""]
@@ -492,6 +493,8 @@ def render_md(res: dict) -> str:
             cells = ", ".join(f"{lv}: {v['mean']:+.2f} ({v['n']})" for lv, v in levels.items())
             out.append(f"| {m} | {f} | {cells} |")
 
+    if regions:
+        out += ["", regions]
     out += ["", "## Flags", ""] + ([f"- {f}" for f in res["flags"]] or ["- none"])
     out += ["", CAVEAT, ""]
     return "\n".join(out)

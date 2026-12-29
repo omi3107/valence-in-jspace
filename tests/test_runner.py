@@ -142,7 +142,7 @@ def test_fit_lens_runs_unfrozen_through_the_runner(tmp_path, backend, monkeypatc
     assert store.path("fit_lens", "report.json").exists()
 
 
-@pytest.mark.parametrize("stage", ["data", "h1", "h2", "h3"])
+@pytest.mark.parametrize("stage", ["data", "h1", "h2", "h3", "later", "later_split"])
 def test_result_stages_refuse_an_unfrozen_config(tmp_path, stage):
     cfg, store = make(tmp_path, frozen=False)
     with pytest.raises(FrozenError):

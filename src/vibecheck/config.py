@@ -70,6 +70,7 @@ ALLOWED: dict[str, set[str]] = {
     "h2": {"k_max", "tol", "n_random_null", "topk"},
     "h3": {"chats_per_condition", "doses", "ceiling_sample", "ceiling_topk", "n_random_dirs",
            "max_new_tokens", "fluency_tokens", "n_fluency_prompts", "max_fluency_drop", "min_parse_rate"},
+    "later": {"ablate_layers", "read_layer", "erase_score"},  # spec 07: E again at a second set of layers
     "analysis": {"n_bootstrap"},
     "modal": {"gpu", "timeout_s", "h3_timeout_s"},
 }
@@ -174,9 +175,16 @@ def load_config(path: str | Path) -> Config:
     each = raw.get("band", {}).get("min_recall_each")
     if each is not None and not (type(each) in (int, float) and 0 <= each <= 1):
         raise ConfigError(f"band.min_recall_each must be between 0 and 1, got {each!r}")
-    score = raw.get("band", {}).get("erase_score")
-    if score is not None and not (type(score) in (int, float) and 0 <= score <= 1):
-        raise ConfigError(f"band.erase_score must be between 0 and 1, got {score!r}")
+    for section in ("band", "later"):
+        score = raw.get(section, {}).get("erase_score")
+        if score is not None and not (type(score) in (int, float) and 0 <= score <= 1):
+            raise ConfigError(f"{section}.erase_score must be between 0 and 1, got {score!r}")
+    if "later" in raw:
+        at = raw["later"].get("ablate_layers")
+        if not (isinstance(at, list) and at and all(type(x) is int for x in at)):
+            raise ConfigError(f"later.ablate_layers must be a list of layers, got {at!r}")
+        if raw["later"].get("read_layer") not in at:
+            raise ConfigError(f"later.read_layer must be one of later.ablate_layers, got {raw['later'].get('read_layer')!r}")
     if "lens_compare" in raw:
         for key in ("repo_id", "filename", "revision"):
             _get(raw, f"lens_compare.{key}")

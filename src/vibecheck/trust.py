@@ -185,15 +185,18 @@ def labels(later: dict, stable: dict, gate: dict) -> dict:
 
 # ---- the h3 stage calls this ------------------------------------------------------------------------------
 
-def run(backend, lens, config, store, variants, prepared: dict) -> dict:
+def run(backend, lens, config, store, variants, prepared: dict, stage: str = "h3", erase_score: float | None = None,
+        past_band: bool = False) -> dict:
     """All three checks, for `h3/report.json` -> `trust`. `prepared` = the report part of erases.prepare.
-    Saved as `h3/trust.json` and reused when the stage resumes with the same variants."""
+    Saved as `<stage>/trust.json` and reused when the stage resumes with the same variants. `erase_score`:
+    default `band.erase_score`. `past_band` (later check): with no band layer left after the erased ones,
+    also read the lens layers past the band; report only, never part of a label."""
     from vibecheck import h2
     from vibecheck.datasets.manifest import load_set
 
     used = [v.name for v in variants]
-    if store.path("h3", "trust.json").exists():
-        saved = store.load_json("h3", "trust")
+    if store.path(stage, "trust.json").exists():
+        saved = store.load_json(stage, "trust")
         if saved["variants"] == used:
             return saved
     seed = config["run"]["seed"]
@@ -205,22 +208,33 @@ def run(backend, lens, config, store, variants, prepared: dict) -> dict:
 
     emotional, neutral = pick_texts(load_set(store, "heldout_generated") + load_set(store, "heldout_ai_only"),
                                     load_set(store, "neutral"), seed)
-    if layers:
+
+    def read_at(read_layers, read_blocks):
         ids, _ = h2.single_token_ids(backend.tokenizer, [r["word"] for r in load_set(store, "valence_tokens")])
         mask = word_filter.non_word_mask(backend.tokenizer, backend.unembedding().shape[0])
         word_filter.require_visible(ids, mask)
         wanted = {"A", "D", "E", control}
         chosen = [v for v in variants if v.run in wanted or (v.run in ("B", "C") and v.dose == 1.0)]
-        got = measure(backend, lens, chosen, layers, {layer: all_blocks[layer] for layer in layers},
+        got = measure(backend, lens, chosen, read_layers, read_blocks,
                       emotional + neutral, config["h1"]["skip_tokens"], ids, mask, config["h2"]["topk"])
-        later = later_layers({k: (x[: len(emotional)], x[len(emotional) :]) for k, x in got.items()}, control,
+        return later_layers({k: (x[: len(emotional)], x[len(emotional) :]) for k, x in got.items()}, control,
                              config["analysis"]["n_bootstrap"], seed)
+
+    past = None
+    if layers:
+        later = read_at(layers, {layer: all_blocks[layer] for layer in layers})
     else:
+        if past_band:
+            extra = [layer for layer in lens.layers if layer > max(all_blocks)]
+            past = {"layers": extra, "note": "outside the picked band: report only, no label",
+                    "later_layers": read_at(extra, hooks.residual_blocks(extra, hooks.hook_of(config))) if extra else None}
         later = {"cant_tell": NO_LATER_LAYER} | {k: {"passed": None, "reason": NO_LATER_LAYER} for k in "BD"}
     stable = stability(store.load_json("h2", "report").get("stability"), erased)
-    gate = lens_gate(config["band"].get("erase_score"))
+    gate = lens_gate(config["band"].get("erase_score") if erase_score is None else erase_score)
     result = {"variants": used, "erased_lens_layers": erased, "read_layers": layers, "constants": CONSTANTS,
               "n_texts": {"emotional": len(emotional), "neutral": len(neutral)},
               "later_layers": later, "stability": stable, "lens_gate": gate, "labels": labels(later, stable, gate)}
-    store.save_json("h3", "trust", result)
+    if past is not None:
+        result["past_band"] = past
+    store.save_json(stage, "trust", result)
     return result

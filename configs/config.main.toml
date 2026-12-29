@@ -1,11 +1,10 @@
 # Main run (Step 2): Qwen3.6-27B, bf16, Modal A100 80 GB.
 # Pre-registered: set frozen = true only after the researcher approves the pilot report.
 # Changing anything after freezing = a new run_id.
-# Values marked PROPOSED were OK'd as starting values; re-check them at the freeze.
-# Keys marked "set after pilot" are left out until the pilot proposes them.
+# Values marked PROPOSED: researcher kept all 19 on 2026-12-29, after the pilot, before the freeze.
 
 [run]
-run_id = "main-003"          # main-001, main-002 = first pilots with plain J-lens, failed P4 (2026-12-10)
+run_id = "main-004"          # layers set from pilot main-003 (2026-12-29); main-001, main-002 = first pilots, plain J-lens
 mode = "main"
 frozen = false
 seed = 20261127
@@ -27,8 +26,8 @@ repo_id = "neuronpedia/jacobian-lens"
 filename = "qwen3.6-27b/jpp/Salesforce-wikitext/Qwen3.6-27B_jpp_lens.pt"
 revision = "d1ea7bb7513efd4bb8469acc2466e2a35c9d9b33"
 sha256 = "bbef480b41028e156c4aa3c334ad32d1b76a4017ef3a7245eecf776bf2b58f8f"
-# layers = [...]             # set after pilot (read from the lens file)
-# hook = "block_output"      # set after pilot (P4)
+layers = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62]  # pilot main-003 (lens file)
+hook = "block_output"        # pilot main-003; P4 failed on the margin, researcher accepted (see [pilot])
 
 [lens_compare]               # plain J-lens: reported only, never picks layers
 repo_id = "neuronpedia/jacobian-lens"
@@ -40,7 +39,15 @@ min_recall = 0.5             # P5: mean of feelings and two-step
 min_recall_each = 0.25       # P5: each group
 min_layers = 4               # shortest band; also the fewest layers to erase
 fallback = [54, 57]          # no band passes: use these, P5 stays a fail
-# start = ..., end = ..., ablate_layers = [...]   # set after pilot
+start = 39                   # pilot main-003 (P5)
+end = 57
+ablate_layers = [39, 40, 41, 42, 43, 44, 45]   # researcher OK 2026-12-29
+erase_score = 0.6048         # pilot main-003: P5 score over 39-45 (trust gate for B and D)
+
+[later]                      # later check (spec 07, exploratory): E and its random erases again, late layers
+ablate_layers = [54, 55, 56, 57]   # researcher OK 2026-12-29
+read_layer = 54              # valence test there; layer nearest 2/3 depth, same rule as h1
+erase_score = 0.9            # pilot main-003: P5 score over 54-57
 
 [pilot]
 min_hook_agreement = 0.8     # PROPOSED (P4): top-5 bar; top-1 below it = warning only (rule of 2026-12-03)
@@ -66,7 +73,7 @@ stories_per_emotion = 20     # PROPOSED
 skip_tokens = 10             # PROPOSED
 probe_min_accuracy = 0.80    # PROPOSED
 min_sign_corr = 0.7          # PROPOSED
-# read_layer = ...           # set after pilot
+read_layer = 42              # pilot main-003: band layer nearest 2/3 depth
 
 [h2]
 k_max = 25                   # PROPOSED

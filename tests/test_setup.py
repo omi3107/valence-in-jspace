@@ -89,6 +89,7 @@ def test_unknown_lens_kind_is_refused(tmp_path, backend):
 @pytest.mark.parametrize("stage, backend_needed, lens_needed", [
     ("download", False, False), ("fit_lens", True, False), ("pilot", True, True), ("data", True, False),
     ("h1", True, False), ("h2", True, True), ("h3", True, True), ("analysis", False, False),
+    ("later", True, True), ("later_split", True, True),
 ])
 def test_each_stage_says_what_it_needs(stage, backend_needed, lens_needed):
     assert setup.needs(stage) == (backend_needed, lens_needed)

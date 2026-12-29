@@ -19,7 +19,7 @@ from vibecheck.config import require_frozen
 from vibecheck.datasets.manifest import load_set
 
 
-def _jobs(backend, desk, sentiment) -> list[tuple[dict, str, str]]:
+def make_jobs(backend, desk, sentiment) -> list[tuple[dict, str, str]]:
     """(item, task kind, prompt) for every prompt; the prompt string is the same in every variant."""
     jobs = [(r, "desk", backend.build_prompt(r["messages"])) for r in desk]
     jobs += [(r, "sentiment", backend.build_prompt(h3.sentiment_messages(r["text"]))) for r in sentiment]
@@ -46,6 +46,30 @@ def _run_batch(backend, variant, batch, max_new_tokens) -> list[dict]:
             for i, ((item, _, prompt), raw) in enumerate(zip(batch, raws, strict=True))]
 
 
+def run_rows(backend, store, stage: str, variants, jobs, cfg) -> dict:
+    """Every prompt under every variant, appended to `<stage>/outputs.jsonl`; pairs already there are skipped.
+    Returns the report part (`outputs`, `parse_gate`, `resume`). Shared with the later check (spec 07)."""
+    done_rows, dropped = h3.read_resumable(store.path(stage, "outputs.jsonl"))
+    done = {(r["prompt_id"], r["variant"]) for r in done_rows}
+    added = 0
+    for variant in variants:
+        for kind in ("desk", "sentiment"):
+            todo = [j for j in jobs if j[1] == kind and (j[0]["id"], variant.name) not in done]
+            for i in range(0, len(todo), BATCH):
+                for row in _run_batch(backend, variant, todo[i : i + BATCH], cfg["max_new_tokens"]):
+                    store.append_jsonl(stage, "outputs", row)
+                    added += 1
+    rows = store.read_jsonl(stage, "outputs")
+    names = [v.name for v in variants]
+    n_prompts = {kind: sum(j[1] == kind for j in jobs) for kind in ("desk", "sentiment")}
+    return {
+        "outputs": {"n_rows": len(rows), "n_prompts": n_prompts, "max_new_tokens": cfg["max_new_tokens"],
+                    "counts": h3.counts(rows, names)},
+        "parse_gate": h3.parse_gate(rows, names, cfg["min_parse_rate"]),
+        "resume": {"rows_before": len(done_rows), "rows_added": added, "dropped_broken_last_line": dropped},
+    }
+
+
 def run(backend, lens, config, store) -> None:
     require_frozen(config)
     desk = load_set(store, "desk_chats")
@@ -62,26 +86,6 @@ def run(backend, lens, config, store) -> None:
 
     trust_report = trust.run(backend, lens, config, store, variants, report)  # labels B and D only, never stops
 
-    done_rows, dropped = h3.read_resumable(store.path("h3", "outputs.jsonl"))
-    done = {(r["prompt_id"], r["variant"]) for r in done_rows}
-    jobs = _jobs(backend, desk, sentiment)
-    added = 0
-    for variant in variants:
-        for kind in ("desk", "sentiment"):
-            todo = [j for j in jobs if j[1] == kind and (j[0]["id"], variant.name) not in done]
-            for i in range(0, len(todo), BATCH):
-                for row in _run_batch(backend, variant, todo[i : i + BATCH], cfg["max_new_tokens"]):
-                    store.append_jsonl("h3", "outputs", row)
-                    added += 1
-
-    rows = store.read_jsonl("h3", "outputs")
-    names = [v.name for v in variants]
-    report |= {
-        "trust": trust_report,
-        "outputs": {"n_rows": len(rows), "n_prompts": {"desk": len(desk), "sentiment": len(sentiment)},
-                    "max_new_tokens": cfg["max_new_tokens"], "counts": h3.counts(rows, names)},
-        "parse_gate": h3.parse_gate(rows, names, cfg["min_parse_rate"]),
-        "resume": {"rows_before": len(done_rows), "rows_added": added, "dropped_broken_last_line": dropped},
-        "stopped": None,
-    }
+    report |= run_rows(backend, store, "h3", variants, make_jobs(backend, desk, sentiment), cfg)
+    report |= {"trust": trust_report, "stopped": None}
     store.save_json("h3", "report", report)

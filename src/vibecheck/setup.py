@@ -19,6 +19,7 @@ from vibecheck.store import Store
 _NEEDS = {
     "download": (False, False), "fit_lens": (True, False), "pilot": (True, True), "data": (True, False),
     "h1": (True, False), "h2": (True, True), "h3": (True, True), "analysis": (False, False),
+    "later": (True, True), "later_split": (True, True),
 }
 
 

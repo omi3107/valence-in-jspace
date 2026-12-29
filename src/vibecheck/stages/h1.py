@@ -28,7 +28,6 @@ def run(backend, lens, config, store) -> None:
     layers = h1.band_layers(config)
     hook = hooks.hook_of(config)  # same convention as the pilot and h2
     blocks = [hooks.residual_blocks(layers, hook)[layer] for layer in layers]  # block whose output each lens layer reads
-    read_idx = layers.index(cfg["read_layer"])
     skip = cfg["skip_tokens"]
 
     names = [e["name"] for e in emotions]
@@ -78,11 +77,24 @@ def run(backend, lens, config, store) -> None:
                                  "cos_valence_control": cos, "valence_control_parallel": parallel}
 
     read = cfg["read_layer"]
-    v = valence[read].v
     story_labels = [signs[names.index(e)] for e in story_emotion]
     held_labels = [int(r["label"]) for r in heldout]
-    result = h1.held_out_test(a_story[:, read_idx] @ v, story_labels, a_held[:, read_idx] @ v, held_labels,
-                              n_bootstrap=config["analysis"]["n_bootstrap"], seed=config["run"]["seed"])
+    rule = {"min_accuracy": cfg["probe_min_accuracy"], "ci_low_above": 0.5, "min_sign_corr": cfg["min_sign_corr"]}
+
+    def test_at(layer: int):
+        i, v = layers.index(layer), valence[layer].v
+        r = h1.held_out_test(a_story[:, i] @ v, story_labels, a_held[:, i] @ v, held_labels,
+                             n_bootstrap=config["analysis"]["n_bootstrap"], seed=config["run"]["seed"])
+        return r, h1.passes(r.accuracy, r.ci95[0], valence[layer].sign_corr,
+                            min_accuracy=rule["min_accuracy"], min_sign_corr=rule["min_sign_corr"])
+
+    result, passed = test_at(read)
+    later_test = None
+    if "later" in config:  # same test at the later check's layer (spec 07); not graded
+        at = config["later"]["read_layer"]
+        r, ok = test_at(at)
+        later_test = {"layer": at, "threshold": r.threshold, "accuracy": r.accuracy, "ci95": list(r.ci95),
+                      "sign_corr": valence[at].sign_corr, "n": len(heldout), "rule": rule, "passed": ok}
 
     groups: dict[str, list[int]] = {}
     for j, row in enumerate(heldout):
@@ -96,7 +108,6 @@ def run(backend, lens, config, store) -> None:
     if any(n_short.values()):
         warnings.append(f"texts shorter than skip_tokens = {skip} (all their tokens used): {n_short}")
 
-    rule = {"min_accuracy": cfg["probe_min_accuracy"], "ci_low_above": 0.5, "min_sign_corr": cfg["min_sign_corr"]}
     store.save_tensors("h1", "directions", tensors)
     store.save_json("h1", "report", {
         "band_layers": layers,
@@ -116,8 +127,8 @@ def run(backend, lens, config, store) -> None:
             "n": len(heldout),
             "subsets": subsets,
             "rule": rule,
-            "passed": h1.passes(result.accuracy, result.ci95[0], valence[read].sign_corr,
-                                min_accuracy=rule["min_accuracy"], min_sign_corr=rule["min_sign_corr"]),
+            "passed": passed,
         },
+        "later_test": later_test,
         "warnings": warnings,
     })

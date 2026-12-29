@@ -84,7 +84,18 @@ def h3(config_bytes: bytes) -> dict:
     return _run("h3", config_bytes)
 
 
-FUNCTIONS = {"download": download, "pilot": pilot, "data": data, "h1": h1, "h2": h2, "h3": h3}
+@app.function(**COMMON, **GPU_EXTRA, **SPECS["later"])
+def later(config_bytes: bytes) -> dict:
+    return _run("later", config_bytes)
+
+
+@app.function(**COMMON, **GPU_EXTRA, **SPECS["later_split"])
+def later_split(config_bytes: bytes) -> dict:
+    return _run("later_split", config_bytes)
+
+
+FUNCTIONS = {"download": download, "pilot": pilot, "data": data, "h1": h1, "h2": h2, "h3": h3,
+             "later": later, "later_split": later_split}
 
 
 @app.local_entrypoint()
