@@ -45,13 +45,28 @@ def test_b_fails_when_the_words_stay_or_random_erases_do_the_same(change, why):
     assert r["B"]["passed"] is False and why in r["B"]["reason"] and r["D"]["passed"] is True
 
 
-@pytest.mark.parametrize("change, why", [
-    ({"D": 0.20, "RD": 0.20}, "25%"),     # words mostly gone
-    ({"D": 0.32, "RD": 0.40}, "random"),  # small drop, but clearly more than random erases of the same size
+@pytest.mark.parametrize("d, rd, passed", [
+    (0.36, 0.384, True),   # D 10%, random 4%: small gap
+    (0.32, 0.388, False),  # D 20%, random 3%: clear and >= 10 points
+    (0.20, 0.36, False),   # D 50%, random 10%
+    (0.28, 0.288, None),   # D 30%, random 28%: any erase of that size does this
+    (0.28, 0.316, None),   # D 30%, random 21%: gap under 10 points
 ])
-def test_d_fails_when_the_words_go_or_it_lowers_them_more_than_random_erases(change, why):
-    r = check(**GOOD | change)
-    assert r["D"]["passed"] is False and why in r["D"]["reason"] and r["B"]["passed"] is True
+def test_d_fails_only_when_it_removes_clearly_more_than_random_and_by_ten_points(d, rd, passed):
+    r = check(**GOOD | {"D": d, "RD": rd})
+    assert r["D"]["passed"] is passed and r["B"]["passed"] is True
+    assert r["D"]["gap"] == pytest.approx((rd - d) / 0.40)
+    why = r["D"]["reason"]
+    assert why is None if passed else ("random" in why and why.startswith("can't tell") == (passed is None))
+
+
+def test_a_ten_point_gap_that_could_be_noise_is_not_a_fail():
+    rng = np.random.default_rng(1)
+    s = shares(**GOOD)
+    s["RD"] = (s["RD"][0] + (lambda x: x - x.mean())(rng.normal(0, 0.6, 60)), s["RD"][1])
+    for d, passed in ((0.31, True), (0.28, None)):  # gap >= 10 points but the CI includes 0
+        s["D"] = (s["D"][0] - s["D"][0].mean() + 0.1 + d, s["D"][1])
+        assert trust.later_layers(s, "RD", NB, SEED)["D"]["passed"] is passed
 
 
 def test_d_can_be_compared_with_the_random_erases_of_e():

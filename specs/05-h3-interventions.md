@@ -88,7 +88,11 @@ Three checks, added by the researcher; limits are judgement, not from a paper. T
 - Versions: A, B@1, C@1 x 3, D, D's size control, E. Read J++ at the band layers after the last erased one (main run: 46-57); valence words and word filter as in H2b.
 - Score per text = share of positions with a valence word in the top 25, averaged over those layers (a share, because "at least one hit in the text" saturates on long texts). Signal = emotional mean - neutral mean. Drop = 1 - signal(version) / signal(A). CIs: 95% bootstrap over texts.
 - Usable only if the CI of signal(A) excludes 0 **and** E's drop is >= 50%. Otherwise "can't tell", and the report says **why**: (a) no signal in A: emotional texts don't show more good/bad words to begin with, so nothing can drop; (b) E's drop < 50%: even erasing the whole signal leaves the words, because later layers can rebuild them from the text itself, so words that stay after B say nothing about the split; (c) no band layer after the erased ones; (d) the run or its random erases were not run.
-- B passes: drop >= 50% and larger than C's (CI of the difference excludes 0). D passes: drop <= 25% **and** not clearly more than its size-matched random erases (CI of the difference not above 0).
+- B passes: drop >= 50% and larger than C's (CI of the difference excludes 0). D against its size-matched random erases, gap = D's drop - their drop (points of A's signal):
+  - **Fail:** D removes clearly more than random (CI of the difference above 0) **and** the gap is >= 10 points.
+  - **Can't tell:** not a fail, but D's drop is > 25%. Random erases then remove "about as much" (gap < 10 points, or the difference could be noise), so the words drop after any erase of that size and the split isn't shown to leak.
+  - **Pass:** everything else (drop <= 25%).
+  - 10-point gap and this "can't tell" case: researcher, 2026-12-29 (relayed from a side chat), before any erase on the 27B.
 - A miss is reported as "the split is not clean downstream". It does **not** prove a leaky split: later layers may turn the non-word part into words, which is a real effect.
 - The later check erases 54-57, the end of its band, so no picked layer comes after it. Read 58-62 there, report only, no label (outside the band; not coded yet).
 

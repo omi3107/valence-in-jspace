@@ -19,12 +19,14 @@ from vibecheck.activations import text_residuals
 # Fixed before any split or erase on the 27B (judgement, not from a paper); echoed in the report.
 MIN_DROP_B = 0.50     # B must remove at least this share of the valence-word signal
 MAX_DROP_D = 0.25     # D may remove at most this share
+MIN_GAP_D = 0.10      # D fails only if it removes clearly more than random erases, by at least this much
 MIN_DROP_E = 0.50     # below this even the whole erase leaves the words: the check can't tell
 MIN_COS = 0.80        # split stability, mean over the erased layers
 MIN_LENS_SCORE = 0.50 # pilot P5 score, mean over the erased layers
 N_PER_SIDE = 30       # emotional texts of each sign
 N_NEUTRAL = 60
-CONSTANTS = {"min_drop_B": MIN_DROP_B, "max_drop_D": MAX_DROP_D, "min_drop_E": MIN_DROP_E, "min_cos": MIN_COS,
+CONSTANTS = {"min_drop_B": MIN_DROP_B, "max_drop_D": MAX_DROP_D, "min_gap_D": MIN_GAP_D,
+             "min_drop_E": MIN_DROP_E, "min_cos": MIN_COS,
              "min_lens_score": MIN_LENS_SCORE, "n_per_side": N_PER_SIDE, "n_neutral": N_NEUTRAL}
 
 NO_LATER_LAYER = "can't tell: no band layer comes after the erased ones, so there is nowhere to look"
@@ -83,11 +85,16 @@ def later_layers(shares: dict, d_control: str | None, n_bootstrap: int, seed: in
     d = missing("D", d_control)
     if d is None:
         lo, hi = extra("D", d_control)
-        why = (f"D removes {drop['D']:.0%} of the good/bad words, more than {MAX_DROP_D:.0%}" if drop["D"] > MAX_DROP_D
-               else "D removes clearly more than random erases of the same size" if lo > 0 else None)
-        if why and drop["D"] > MAX_DROP_D and lo <= 0:
-            why += " (random erases of the same size do about the same, so it may be the size of the edit)"
-        d = {"passed": why is None, "reason": why, "control": d_control, "more_than_random_ci95": [lo, hi]}
+        gap = drop["D"] - drop[d_control]
+        numbers = f"D removes {drop['D']:.0%} of the good/bad words, random erases of the same size {drop[d_control]:.0%}"
+        if lo > 0 and gap >= MIN_GAP_D - 1e-9:
+            passed, why = False, f"{numbers}: clearly more, by at least {100 * MIN_GAP_D:.0f} points"
+        elif drop["D"] > MAX_DROP_D:
+            passed, why = None, (f"can't tell: {numbers}. The words drop after any erase of that size, so this doesn't "
+                                 "show that the split leaked")
+        else:
+            passed, why = True, None
+        d = {"passed": passed, "reason": why, "control": d_control, "gap": gap, "more_than_random_ci95": [lo, hi]}
     return out | {"B": b, "D": d}
 
 
