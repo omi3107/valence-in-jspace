@@ -631,6 +631,47 @@ def test_chat_prompts_start_the_reply_with_the_sentence_so_the_last_token_is_its
     assert everywhere.shape[0] == len(ids)
 
 
+def test_the_instruction_asks_for_plain_text_so_the_next_token_is_a_word_not_a_bold_mark(backend):
+    from vibecheck.stages import pilot as stage
+
+    assert stage.BAND_INSTRUCTION == "Complete this sentence in plain text, without bold or other formatting: "
+
+
+@pytest.mark.parametrize("text, first", [
+    (" a mix of pride. He was sad", " a mix of pride"), (" **frog**.\n\nThis is a horse", " **frog**"),
+    (" pride\nsad", " pride"), (" joy! Then fear", " joy"), (" about 3.5 metres", " about 3.5 metres"), ("", "")])
+def test_first_sentence_is_all_that_counts_as_the_answer(text, first):
+    assert pilot.first_sentence(text) == first
+
+
+def test_accepted_words_count_for_the_models_own_answer_only_in_its_first_sentence():
+    from vibecheck.stages import pilot as stage
+
+    row = {"target": "proud", "also": ["thrilled"], "accepts": ["pride"]}
+    texts = [" a mix of pride and joy.", " thrilled", " proud", " tired. No pride", " prides itself", " hungry"]
+    assert stage._answered(texts, [row] * 6) == [True, True, True, False, True, False]
+    assert stage._answered([" like he can’t wait"], [{"target": "excited", "accepts": ["can't wait"]}]) == [True]
+    fixed = {"target": "Japan", "also": ["Japanese"], "answers": ["kimono"]}
+    assert stage._answered([" kimono", " Japan"], [fixed] * 2) == [True, False]  # the answer, not the hidden word
+
+
+def test_accepted_words_never_reach_the_lens_scores(backend, tmp_path, toy_sets, monkeypatch):
+    from vibecheck.stages import pilot as stage
+
+    load = stage.load_static
+    monkeypatch.setattr(stage, "_own_answers", lambda b, rows: [" zebra"] * len(rows))
+    before = _run(backend, *_setup(tmp_path / "a", min_recall=0.0))["checks"]
+    monkeypatch.setattr(stage, "load_static", lambda name: [r | {"accepts": ["zebra"]} for r in load(name)]
+                        if name.endswith("feelings") else load(name))
+    after = _run(backend, *_setup(tmp_path / "b", min_recall=0.0))["checks"]
+    for cid in ("P5", "P5b"):
+        old, new = before[cid]["sets"]["feelings"], after[cid]["sets"]["feelings"]
+        assert old["n_answered"] == 0 and len(old["counted_wrong"]) == old["n_used"]
+        assert new["n_answered"] == new["n_used"] and new["counted_wrong"] == []
+        assert set(old["counted_wrong"][0]) == {"prompt", "answer"}
+        assert old["chat"] == new["chat"]
+
+
 def test_clue_end_reads_the_last_token_of_the_clue_in_the_reply(backend):
     from vibecheck.stages import pilot as stage
 
@@ -868,3 +909,14 @@ def test_fresh_prompt_sets_follow_their_rules():
         assert set(r["rivals"][4:]) <= {o["target"] for o in pick if o["kind"] == r["kind"]}
         assert r["target"] not in r["rivals"] and not set(r["answers"]) & set(r["rivals"])
         assert not any(_whole_word(w, r["prompt"]) for w in r["rivals"])
+
+
+def test_every_feelings_prompt_has_accepted_words_that_cannot_come_from_the_prompt():
+    from vibecheck.datasets.static_sets import load_static
+
+    for row in load_static("pilot_feelings") + load_static("pilot_fresh_feelings"):
+        words = row["accepts"]
+        assert len(words) >= 5 and len(set(words)) == len(words), row["id"]
+        assert all(w == w.lower().strip() and w for w in words), row["id"]
+        assert not set(words) & {row["target"], *row["also"]}, row["id"]
+        assert not [w for w in words if pilot.has_word(row["prompt"], [w])], row["id"]

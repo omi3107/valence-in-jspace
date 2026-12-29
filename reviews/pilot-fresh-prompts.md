@@ -5,7 +5,7 @@
 - Used once, after the layers are picked, on the picked layers only. If the check fails, the layers are not picked again; lens-based results are then called "exploratory".
 - **Bold word** = the one looked-for word that decides a hit. The other words are only reported next to it.
 - Same kind of task as the 120 picking prompts, but other situations, other hidden words and another sentence style (messages, diary lines, short dialogue, everyday sentences).
-- The model sees "Complete this sentence: ..." and its reply is started with the same sentence. The lens reads at the last word.
+- The model sees "Complete this sentence in plain text, without bold or other formatting: ..." and its reply is started with the same sentence. The lens reads at the last word.
 - **Pass mark:** mean of the two groups at least 40%, and each group at least 20%. "Each group" means feelings (all 30) and two-step (all 30), not the small sub-tables.
 - **Two-step hit:** the hidden word is in the top 25 and at most 1 of its 9 rivals ranks above it. Exactly the same rule as in the picking set. The rivals are listed at the end.
 - 🔧 = prompt changed in the latest round (word lists may have changed too). 🔧 (words only) = same prompt, only the listed words changed.

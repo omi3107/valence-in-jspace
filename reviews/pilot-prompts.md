@@ -3,7 +3,7 @@
 **In the code since 2026-12-28; the pilot has not run with them.** Based on the researcher's updated file and the approved draft. 🆕 = new since that draft, still to be read by the researcher. 🔧 = changed in the fix round after an outside review (15 two-step rows reworded, 1 more got an extra reported word), also still to be read.
 
 - **Bold word** = the one looked-for word that decides a hit. The other words are only reported next to it.
-- In chat format the model sees "Complete this sentence: ..." and its reply is started with the same sentence. The lens reads at the last word of that reply.
+- In chat format the model sees "Complete this sentence in plain text, without bold or other formatting: ..." and its reply is started with the same sentence. The lens reads at the last word of that reply.
 - Two-step: at most one of the other 9 bold words of its kind (its rivals) may rank above the bold word.
 - Fix round, extra reported words: "Japanese", "Mexican" (two-step 1 and 6), "guilty" (bad feelings 14), "relieved" (good feelings 1). They don't decide a hit.
 - Rules: the bold word is one token on the 27B tokenizer, isn't in its prompt, and isn't a labelled word in the J++ authors' files.

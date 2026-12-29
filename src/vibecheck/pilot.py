@@ -95,6 +95,11 @@ def has_word(text: str, words: list[str]) -> bool:
     return any(re.search(rf"\b{re.escape(w)}s?\b", text, flags=re.IGNORECASE) for w in words)
 
 
+def first_sentence(text: str) -> str:
+    """The text up to its first sentence end or line break (later sentences may name other words by chance)."""
+    return re.split(r"""(?<=[\w"'”’*)])[.!?](?=["'”’*)\s]|$)|\n""", text.lstrip("\n"), maxsplit=1)[0]
+
+
 def swap_success(text: str, a_words: list[str], b_words: list[str]) -> bool:
     """P6: the output names a China keyword (b) and no France keyword (a)."""
     return has_word(text, b_words) and not has_word(text, a_words)

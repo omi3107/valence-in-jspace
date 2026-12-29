@@ -27,14 +27,15 @@ from vibecheck.vectors import unit_rows
 
 N_THINK_CHATS = 5    # P1
 GEN_TOKENS = 32      # P1/P6 answer length: enough for a one-line answer
-OWN_TOKENS = 8       # P5: length of the model's own answer to a prompt (reported only)
+OWN_TOKENS = 20      # P5: length of the model's own answer; only its first sentence counts (reported only)
 TOPK = 25            # P5: recall@25 (the definition, not a tunable threshold)
 ALPHAS = (1.0, 2.0)  # P6
 SWAP_WORDS = (" France", " China")  # P6 lens tokens, exact strings: the mid-sentence (space-prefixed) form
 P4_ACCEPTABLE = {"margin", "beats_logit_lens"}  # what main-001 failed on; a top-5 fail always stops main
 BAND_SETS = ("feelings", "two_step")  # P5: static sets pilot_<name>; the score is their mean
 FRESH_FAIL = "the picked layers did not hold up on new prompts: lens-based results are exploratory; no new pick"
-BAND_INSTRUCTION = "Complete this sentence: "  # P4/P5: the sentence is then started as the Assistant's reply
+# P4/P5/P5b: the sentence is then started as the Assistant's reply. Without "plain text" the next token is mostly "**".
+BAND_INSTRUCTION = "Complete this sentence in plain text, without bold or other formatting: "
 
 
 class _Checks:
@@ -275,9 +276,17 @@ def _own_answers(backend, rows) -> list[str]:
 
 
 def _answered(answers: list[str], rows) -> list[bool]:
-    """Per row: the model's own answer names a right word."""
-    return [pilot.has_word(text, r.get("answers") or [r["target"], *r.get("also", [])])
+    """Per row: the first sentence of the model's own answer names a right word. `accepts` (feelings: other word
+    forms and other fitting feelings, fixed beforehand) is used here only, never for the lens."""
+    return [pilot.has_word(pilot.first_sentence(text).replace("’", "'"),
+                           r.get("answers") or [r["target"], *r.get("also", []), *r.get("accepts", [])])
             for text, r in zip(answers, rows, strict=True)]
+
+
+def _counted_wrong(answers: list[str], rows) -> list[dict]:
+    """The answers `_answered` marks wrong, to be read by a person."""
+    return [{"prompt": r["prompt"], "answer": text}
+            for text, r, ok in zip(answers, rows, _answered(answers, rows), strict=True) if not ok]
 
 
 def _lens_fit(backend, lens, h, rows, ids: torch.Tensor, rivals, hook: str, mask: torch.Tensor,
@@ -338,7 +347,8 @@ def _extra_reports(backend, lens, rows, ids, rivals, hit, rank, hook: str, mask)
     answers = _own_answers(backend, rows)
     right = _answered(answers, rows)
     lead = [pilot.lead_in(text) for text in answers]
-    out = {"own_answers": answers, "n_answered": sum(right), "recall_answered": per_layer(right),
+    out = {"own_answers": answers, "n_answered": sum(right),
+           "counted_wrong": _counted_wrong(answers, rows), "recall_answered": per_layer(right),
            "lead_ins": dict(Counter(w for w in lead if w)), "recall_no_lead_in": per_layer([w is None for w in lead]),
            "ranks": {str(k): None if v is None else v.tolist() for k, v in rank.items()}}
     if rivals is not None:
@@ -471,6 +481,7 @@ def _p5b_fresh(backend, lens, sets: dict[str, list[dict]], hook: str, band: tupl
         score[name] = mean(by["jlens"])
         fields["sets"][name] = {"n_used": len(rows), **_jsonable({"chat": by}), "own_answers": answers,
                                 "n_answered": sum(_answered(answers, rows)),
+                                "counted_wrong": _counted_wrong(answers, rows),
                                 "ranks": {str(k): None if v is None else v.tolist() for k, v in rank.items()}}
         groups[f"fresh_{name}"] = {"n_used": len(rows), "n_answered": fields["sets"][name]["n_answered"],
                                    "right": by["jlens_no_rivals"], "wrong": by["jlens_wrong_word"]}
