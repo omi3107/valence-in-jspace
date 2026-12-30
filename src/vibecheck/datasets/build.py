@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 from vibecheck.datasets.desk import build_desk_chats
-from vibecheck.datasets.filters import DataError, filter_heldout, filter_neutral, filter_stories, flag_tokens
+from vibecheck.datasets.filters import DataError, filter_heldout, filter_neutral, filter_stories, flag_tokens, has_stem
 from vibecheck.datasets.generate import GEN_BATCH, generate_replies
 from vibecheck.datasets.static_sets import load_static
 
 STORY = ("Write a short story (about 150 words) about {topic} in which the main character feels {emotion}. "
          "Do not use the word '{emotion}' or its synonyms.")
+STORY_AGAIN = ("Write a short story (about 150 words) about {topic} in which the main character feels {emotion}. "
+               "Show the feeling only through events and actions, and never name it. "
+               "Do not use any word that starts with {stems}, in any form.")
 HELDOUT_FORMATS = {
     "dialogue": "Write a short dialogue (4 to 6 lines) between two people about {topic}, "
                 "in which something clearly {good_bad} happens.",
@@ -48,6 +51,8 @@ def _balanced(rows: list[dict], n: int, key: str, name: str) -> list[dict]:
 
 
 def _stories(backend, config, emotions, topics):
+    """Returns (kept rows, {emotion: n_dropped}, {emotion: n_second_try}). A story that uses its emotion word is
+    asked for once more, with the banned words listed; the filter and the minimum then apply as before."""
     per = config["h1"]["stories_per_emotion"]
     if per > len(topics):
         raise DataError(f"h1.stories_per_emotion = {per} but only {len(topics)} story topics exist")
@@ -55,9 +60,17 @@ def _stories(backend, config, emotions, topics):
     texts = generate_replies(backend, [_user(STORY.format(topic=t, emotion=e["name"])) for e, t in pairs],
                              config["data"]["story_max_new_tokens"])
     rows = [{"id": f"stories-{e['name']}-{topics.index(t):02d}", "emotion": e["name"],
-             "valence_sign": e["valence_sign"], "arousal": e["arousal"], "topic": t, "text": text}
+             "valence_sign": e["valence_sign"], "arousal": e["arousal"], "topic": t, "text": text,
+             "second_try": has_stem(text, e["stems"])}
             for (e, t), text in zip(pairs, texts, strict=True)]
-    return filter_stories(rows, emotions, config["data"]["min_stories_per_emotion"])
+    again = [(row, e) for row, (e, _) in zip(rows, pairs, strict=True) if row["second_try"]]
+    texts = generate_replies(backend, [_user(STORY_AGAIN.format(
+        topic=row["topic"], emotion=e["name"], stems=" or ".join(f'"{s}"' for s in e["stems"]))) for row, e in again],
+        config["data"]["story_max_new_tokens"])
+    for (row, _), text in zip(again, texts, strict=True):
+        row["text"] = text
+    second = {e["name"]: sum(row["emotion"] == e["name"] for row, _ in again) for e in emotions}
+    return *filter_stories(rows, emotions, config["data"]["min_stories_per_emotion"]), second
 
 
 def _heldout_generated(backend, config, heldout_topics, story_topics):
@@ -128,7 +141,7 @@ def build_all(backend, config) -> tuple[dict, dict]:
 
     n_emotions = config["h1"]["n_emotions"]
     emotions = _balanced(_alternate(load_static("emotions")), n_emotions, "valence_sign", "h1.n_emotions")
-    stories, story_drops = _stories(backend, config, emotions, story_topics)
+    stories, story_drops, second_tries = _stories(backend, config, emotions, story_topics)
     heldout, heldout_drops = _heldout_generated(backend, config, heldout_topics, story_topics)
     neutral, neutral_drops = _neutral(backend, config, [r["topic"] for r in load_static("neutral_topics")],
                                       [r["word"] for r in valence])
@@ -137,7 +150,8 @@ def build_all(backend, config) -> tuple[dict, dict]:
         "emotions": {"kind": "static", "rows": _rows("emotions", emotions)},
         "story_topics": static("story_topics"),
         "heldout_topics": static("heldout_topics"),
-        "stories": {"kind": "generated", "rows": _rows("stories", stories), "n_dropped": story_drops},
+        "stories": {"kind": "generated", "rows": _rows("stories", stories), "n_dropped": story_drops,
+                    "n_second_try": second_tries},
         "heldout_generated": {"kind": "generated", "rows": _rows("heldout_generated", heldout),
                               "n_dropped": heldout_drops},
         "heldout_ai_only": {"kind": "static", "rows": _rows("heldout_ai_only", _balanced(

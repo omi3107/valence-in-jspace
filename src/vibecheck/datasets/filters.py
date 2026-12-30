@@ -9,7 +9,7 @@ class DataError(RuntimeError):
     """A set came out wrong (too few rows, bad factor levels, changed file). The message says which."""
 
 
-def _has_stem(text: str, stems: list[str]) -> bool:
+def has_stem(text: str, stems: list[str]) -> bool:
     """True if any stem starts a word in `text` (case-insensitive)."""
     return any(re.search(r"\b" +re.escape(s), text, re.IGNORECASE) for s in stems)
 
@@ -22,7 +22,7 @@ def filter_stories(rows: list[dict], emotions: list[dict], min_per_emotion: int)
     stems = {e["name"]: e["stems"] for e in emotions}
     kept, dropped = [], {e["name"]: 0 for e in emotions}
     for row in rows:
-        if _has_stem(row["text"], stems[row["emotion"]]):
+        if has_stem(row["text"], stems[row["emotion"]]):
             dropped[row["emotion"]] += 1
         else:
             kept.append(row)

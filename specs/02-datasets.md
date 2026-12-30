@@ -61,7 +61,8 @@ The `data` stage writes all sets as JSONL plus a manifest with counts and a sha2
 ### Generation method
 - All generation goes through the Backend (spec 01): greedy, thinking off, no edits, `max_new_tokens` from config (stories ⚠️ 200 tokens).
 - **Story request** (one per emotion × topic): "Write a short story (about 150 words) about {topic} in which the main character feels {emotion}. Do not use the word '{emotion}' or its synonyms." Greedy decoding gives one story per pair.
-- **Story filter:** drop a story if it contains the emotion word (case-insensitive, word stem). If any emotion keeps fewer than `data.min_stories_per_emotion` (⚠️ 15), the stage fails and names the emotion.
+- **Second try (researcher, 2026-12-30):** a story that contains its emotion word is asked for once more, with the banned words listed ("Do not use any word that starts with …"). Rows carry `second_try`; the manifest counts them per emotion (`n_second_try`). No third try.
+- **Story filter:** after that, drop a story if it contains the emotion word (case-insensitive, word stem). If any emotion keeps fewer than `data.min_stories_per_emotion` (⚠️ 15), the stage fails and names the emotion.
 - **Held-out scenes:** 4 formats (short dialogue, news blurb, diary line, second-person "you" scene), each with "something clearly good / clearly bad happens". Topics come only from `heldout_topics`.
 - **Neutral texts:** factual paragraphs on neutral topics ("how a bicycle gear works"). Filter: drop a text if it contains any `valence_tokens` word.
 - **Formal pairs:** 60 static neutral seed sentences; the model writes one formal and one casual version of each. Same content, different tone.

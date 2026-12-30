@@ -63,6 +63,53 @@ def test_7_too_few_kept_stories_for_an_emotion_raises_and_names_it():
     assert "sad" not in str(err.value)
 
 
+class ScriptedBackend:
+    """Answers each story request with the next text scripted for (emotion word in the request, topic)."""
+
+    def __init__(self, script):
+        self.script, self.asked = {k: list(v) for k, v in script.items()}, []
+
+    def build_prompt(self, messages):
+        return messages[-1]["content"]
+
+    def generate(self, prompts, max_new_tokens):
+        self.asked += prompts
+        return [next(v for k, v in self.script.items() if k[0] in p and k[1] in p).pop(0) for p in prompts]
+
+
+def _write_stories(script, min_kept=1):
+    from vibecheck.datasets.build import _stories
+
+    backend = ScriptedBackend(script)
+    config = {"h1": {"stories_per_emotion": 2}, "data": {"story_max_new_tokens": 5, "min_stories_per_emotion": min_kept}}
+    return backend, _stories(backend, config, [JOYFUL, SAD], ["a garden", "a train"])
+
+
+CLEAN = {("joyful", "a train"): ["He whistled."], ("sad", "a garden"): ["Rain fell."], ("sad", "a train"): ["He left."]}
+
+
+def test_a_story_with_the_emotion_word_gets_one_second_try_with_the_banned_words_listed():
+    """Researcher, 2026-12-30."""
+    backend, (kept, dropped, second) = _write_stories(CLEAN | {("joyful", "a garden"): ["Such joy!", "She smiled."]}, 2)
+    assert [r["text"] for r in kept] == ["She smiled.", "He whistled.", "Rain fell.", "He left."]  # same place, same id
+    assert kept[0]["id"] == "stories-joyful-00" and [r["second_try"] for r in kept] == [True, False, False, False]
+    assert dropped == {"joyful": 0, "sad": 0} and second == {"joyful": 1, "sad": 0}
+    assert len(backend.asked) == 5 and '"joy"' in backend.asked[-1] and '"joy"' not in backend.asked[0]
+
+
+def test_a_second_try_that_still_has_the_word_is_dropped_and_there_is_no_third():
+    backend, (kept, dropped, second) = _write_stories(CLEAN | {("joyful", "a garden"): ["Such joy!", "Joyful again."]})
+    assert len(kept) == 3 and dropped == {"joyful": 1, "sad": 0} and second == {"joyful": 1, "sad": 0}
+    assert len(backend.asked) == 5
+
+
+def test_the_minimum_still_counts_after_the_second_try():
+    from vibecheck.datasets import DataError
+
+    with pytest.raises(DataError, match="joyful"):
+        _write_stories(CLEAN | {("joyful", "a garden"): ["Such joy!", "Joyful again."]}, min_kept=2)
+
+
 # ---- 8. held-out topics are disjoint from story topics -----------------------------------
 def test_8_heldout_and_story_topics_are_disjoint_and_no_static_heldout_text_has_a_story_topic():
     story_topics = [r["topic"] for r in load_static("story_topics")]
