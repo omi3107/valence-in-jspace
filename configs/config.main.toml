@@ -6,7 +6,7 @@
 [run]
 run_id = "main-004"          # layers set from pilot main-003 (2026-12-29); main-001, main-002 = first pilots, plain J-lens
 mode = "main"
-frozen = false
+frozen = true
 seed = 20261127
 
 [model]

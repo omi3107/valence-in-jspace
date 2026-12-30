@@ -2,7 +2,7 @@
 
 **Spec:** [01-foundation](../specs/01-foundation.md) (Modal app), [04-jlens-h2](../specs/04-jlens-h2.md) (Pilot), overview §6
 **Blocked by:** T11 (dev run passed)
-**Status:** needs-info (pilot main-003 done, proposals OK'd and in config main-004; researcher decides on the freeze)
+**Status:** needs-info (pilot main-003 done, proposals OK'd and in config main-004; **frozen 2026-12-30** by the researcher; ticket close-out left)
 **Type:** task · **Size:** M · **Runs on:** Modal (CPU for download, A100 80 GB for pilot)
 
 ## What to build
@@ -16,7 +16,7 @@ The Modal app: pinned image (allowed packages only), `model-cache` volume (HF ca
 
 ## Done when
 - [x] `pilot/report.json` exists on the volume and is copied into the project results folder.
-- [ ] Researcher reviews the proposals (band, ablate layers, read layer, hook) and the ⚠️ numbers (✅ both OK'd 2026-12-29, in config main-004), then sets `frozen = true` in `config.main.toml` (open).
+- [x] Researcher reviews the proposals (band, ablate layers, read layer, hook) and the ⚠️ numbers (✅ both OK'd 2026-12-29, in config main-004), then sets `frozen = true` in `config.main.toml` (✅ 2026-12-30: "Yes, freeze it").
 - [x] Modal usage after the pilot recorded (cost check against the $27 cap / $30 credit; see overview §6 cost guard).
 - [ ] If any pilot check fails: stop and report; no further Modal stages.
 

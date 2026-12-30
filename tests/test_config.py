@@ -124,13 +124,13 @@ def test_unknown_section_is_named(tmp_path):
         load_config(write(tmp_path, VALID_DEV + '\n[modle]\nid = "x"\n'))
 
 
-@pytest.mark.parametrize("name, mode, frozen", [("config.dev.toml", "dev", True), ("config.main.toml", "main", False)])
+@pytest.mark.parametrize("name, mode, frozen", [("config.dev.toml", "dev", True), ("config.main.toml", "main", True)])
 def test_example_configs_load(name, mode, frozen):
     from pathlib import Path
 
     cfg = load_config(Path(__file__).parents[1] / "configs" / name)
     assert cfg.mode == mode
-    assert cfg["run"]["frozen"] is frozen  # frozen only after the pilot (dev: dev-002, 2026-12-03)
+    assert cfg["run"]["frozen"] is frozen  # frozen only after the pilot (dev: dev-002, 2026-12-03; main: main-004, 2026-12-30)
 
 
 def test_pyproject_declares_the_allowed_dependencies():
