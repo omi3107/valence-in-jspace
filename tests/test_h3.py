@@ -371,3 +371,38 @@ def test_stage_reports_the_trust_checks_and_reuses_them_on_resume(staged, monkey
     monkeypatch.setattr(trust, "measure", lambda *a, **k: pytest.fail("measured again on resume"))
     variants, report = staged["prepared"]
     assert trust.run(staged["backend"], staged["lens"], staged["cfg"], store, variants, report) == t
+
+
+def test_resume_mid_batch_reruns_the_same_batches_and_writes_only_missing_rows(tmp_path, monkeypatch):
+    """Batch make-up moves rounding a little, so a resumed run must use the batches of an unbroken one."""
+    from types import SimpleNamespace
+
+    from vibecheck.stages import h3 as stage
+
+    path = tmp_path / "outputs.jsonl"
+    log = []
+
+    def fake_batch(backend, variant, batch, max_new_tokens):
+        log.append([j[0]["id"] for j in batch])
+        return [{"prompt_id": j[0]["id"], "variant": variant.name} for j in batch]
+
+    def append(_stage, _name, row):
+        with open(path, "a", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps(row) + "\n")
+
+    def rows():
+        return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
+    store = SimpleNamespace(path=lambda *a: path, append_jsonl=append, read_jsonl=lambda *a: rows())
+    monkeypatch.setattr(stage, "_run_batch", fake_batch)
+    monkeypatch.setattr(stage.h3, "counts", lambda *a: {})
+    monkeypatch.setattr(stage.h3, "parse_gate", lambda *a: {})
+    jobs = [({"id": f"q{i:02d}"}, "desk", "p") for i in range(20)]
+    cfg = {"max_new_tokens": 8, "min_parse_rate": 0.9}
+    one = [SimpleNamespace(name="A")]
+    stage.run_rows(None, store, "h3", one, jobs, cfg)
+    full, batches = rows(), list(log)
+    path.write_text("".join(json.dumps(r) + "\n" for r in full[:11]), encoding="utf-8")  # stop inside batch 2
+    log.clear()
+    report = stage.run_rows(None, store, "h3", one, jobs, cfg)
+    assert log == batches[1:]  # batch 1 is complete, batch 2 runs whole again
+    assert rows() == full and report["resume"]["rows_added"] == 9

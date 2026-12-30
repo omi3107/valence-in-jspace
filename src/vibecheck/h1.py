@@ -62,6 +62,7 @@ def story_span(tokenizer, prompt: str, text: str, skip: int) -> Span:
     Uses the fast tokenizer's char offsets, so template tokens are never counted. Tokenized the way
     the Backend does it (no extra special tokens), so indices match `Backend.residuals`.
     """
+    text = text.strip()  # Qwen's chat template trims the message, so blank ends are not in the prompt
     c0 = prompt.rindex(text)
     c1 = c0 + len(text)
     offsets = tokenizer(prompt, add_special_tokens=False, return_offsets_mapping=True)["offset_mapping"]

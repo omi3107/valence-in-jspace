@@ -95,6 +95,14 @@ def test_a_story_shorter_than_skip_tokens_uses_all_its_tokens_and_is_flagged(bac
     assert (span.start, span.end, span.short) == (6, 6 + len(text), True)
 
 
+def test_a_story_with_blank_lines_at_its_ends_is_found_in_a_template_that_trims_them(backend):
+    """Qwen's chat template trims the message; two main-004 stories end in blank lines (h1 crashed, 2026-12-30)."""
+    clean = "Sunny day at the beach."
+    prompt = backend.build_prompt([{"role": "user", "content": clean}], add_generation_prompt=False)
+    want = h1.story_span(backend.tokenizer, prompt, clean, skip=3)
+    assert h1.story_span(backend.tokenizer, prompt, f" {clean}\n\n", skip=3) == want
+
+
 def test_control_direction_is_the_unit_formal_minus_casual_mean():
     formal = torch.tensor([[3.0, 1.0, 0.0], [5.0, 1.0, 0.0]])
     casual = torch.tensor([[0.0, 1.0, 0.0], [0.0, 1.0, 0.0]])

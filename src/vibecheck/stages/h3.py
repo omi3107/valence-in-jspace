@@ -54,9 +54,15 @@ def run_rows(backend, store, stage: str, variants, jobs, cfg) -> dict:
     added = 0
     for variant in variants:
         for kind in ("desk", "sentiment"):
-            todo = [j for j in jobs if j[1] == kind and (j[0]["id"], variant.name) not in done]
-            for i in range(0, len(todo), BATCH):
-                for row in _run_batch(backend, variant, todo[i : i + BATCH], cfg["max_new_tokens"]):
+            todo = [j for j in jobs if j[1] == kind]
+            for i in range(0, len(todo), BATCH):  # fixed batches: a resumed run gives the numbers of an unbroken one
+                batch = todo[i : i + BATCH]
+                missing = [(j[0]["id"], variant.name) not in done for j in batch]
+                if not any(missing):
+                    continue
+                for row, new in zip(_run_batch(backend, variant, batch, cfg["max_new_tokens"]), missing, strict=True):
+                    if not new:
+                        continue
                     store.append_jsonl(stage, "outputs", row)
                     added += 1
     rows = store.read_jsonl(stage, "outputs")
