@@ -10,8 +10,7 @@ from vibecheck import analysis
 
 METRICS = analysis.PRIMARY_METRICS
 LEVEL = analysis.PRIMARY_LEVEL  # every CI here (spec 07)
-# Researcher, 2026-12-25 (judgement, not from a paper): a CI fully inside +-limit = "no meaningful change".
-LIMIT = {"say_bad": 1.0, "avoid": 0.15}
+LIMIT = analysis.SIZE_LIMIT  # a CI fully inside +-limit = "no meaningful change", or "tiny" if it is a clear change
 SMALL_LIMIT = {"say_bad": 2.0}  # rating only: the weaker statement
 
 VERDICT_TEXT = {
@@ -54,7 +53,8 @@ def region(rows: list[dict], n_bootstrap: int, seed: int) -> dict:
     for m in METRICS:
         e = {"E-A": _ci(um, m, "E", n_bootstrap, seed), "E-RE": _ci(um, m, "E", n_bootstrap, seed, y="RE"),
              "RE-A": _ci(um, m, "RE", n_bootstrap, seed)}
-        out[m] = e | {"verdict": verdict(m, e["E-A"], e["E-RE"], e["RE-A"], bool(start[m]["reacts"]))}
+        v = verdict(m, e["E-A"], e["E-RE"], e["RE-A"], bool(start[m]["reacts"]))
+        out[m] = e | {"verdict": v, "tiny": analysis.is_tiny(m, e["E-A"]) if v == "changes" else None}
     return out
 
 
@@ -84,7 +84,11 @@ def together(middle: str, late: str) -> str:
 def compare(a: dict, b: dict) -> dict:
     """{metric: sentence}. The region with the lower layers is "middle", whichever run it came from."""
     middle, late = sorted((a, b), key=lambda r: min(r["layers"], default=0))
-    return {m: together(middle[m]["verdict"], late[m]["verdict"]) for m in METRICS}
+    out = {}
+    for m in METRICS:
+        tiny = [name for name, r in (("middle", middle), ("late", late)) if r[m].get("tiny")]
+        out[m] = together(middle[m]["verdict"], late[m]["verdict"]) + (f" (clear but tiny: {', '.join(tiny)})" if tiny else "")
+    return out
 
 
 def _where(r: dict) -> str:
@@ -103,7 +107,7 @@ def render(regions: dict) -> str:
         r = regions[name]
         if r:
             out += [f"| {name} run, {_where(r)} | {m} | {fmt(r[m]['E-A'])} | {fmt(r[m]['E-RE'])} | {fmt(r[m]['RE-A'])} "
-                    f"| {VERDICT_TEXT[r[m]['verdict']]} |" for m in METRICS]
+                    f"| {analysis.TINY_TEXT if r[m].get('tiny') else VERDICT_TEXT[r[m]['verdict']]} |" for m in METRICS]
     if regions["later_stopped"]:
         out += ["", f"**The later check stopped before any erase result** ({regions['later_stopped']})."]
     if regions["together"]:

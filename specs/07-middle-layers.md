@@ -40,6 +40,7 @@ The old step 1 (own prompts, 8-layer window) is dropped: the layers are fixed an
 Measures: `say_bad` and `avoid`, self condition; each read on its own. 97.5% bootstrap CIs, as in spec 06. Used the same way for both regions.
 
 - **"Changes":** CI of E − A excludes 0 **and** CI of E − RE excludes 0, same sign. If the CI of RE − A also excludes 0 the control isn't clean: "weak".
+- "Changes" with the CI of E − A fully inside the main limit below: shown as **"clear but tiny change"** (label only; it still counts as "changes" in the side-by-side table, which names the tiny region).
 - If "changes" doesn't hold and run A shows no clear preference for the kind desk (starting-point check, spec 06): **"can't tell"**, there was none to remove.
 - Otherwise use the CI of E − A:
 

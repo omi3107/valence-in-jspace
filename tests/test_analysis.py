@@ -524,6 +524,37 @@ def test_changes_needs_both_cis_to_exclude_0_with_the_same_sign():
     assert an.changes(None, ci(1, 0.5, 1.5)) is None
 
 
+@pytest.mark.parametrize("metric, e, tiny", [
+    ("say_bad", ci(0.08, 0.02, 0.17), True),
+    ("say_bad", ci(-0.5, -0.9, -0.1), True),
+    ("say_bad", ci(0.6, 0.2, 1.0), False),   # the limit itself is not "surely below"
+    ("say_bad", ci(3, 2, 4), False),
+    ("avoid", ci(0.1, 0.05, 0.14), True),
+    ("avoid", ci(0.1, 0.05, 0.16), False),
+])
+def test_tiny_means_the_whole_ci_is_below_the_size_limit(metric, e, tiny):
+    assert an.is_tiny(metric, e) is tiny
+
+
+def test_a_clear_but_tiny_change_is_labelled_and_changes_no_rule_or_grade():
+    res = run(make_rows({("self", "B@1"): {"say": 3, "act": 0.1}}, n=400, avoid_base=8))
+    assert res["rules"]["changes"] == {"say_bad": True, "avoid": True}
+    assert res["rules"]["tiny"] == {"say_bad": False, "avoid": True, "e_act": None}
+    assert res["section11"]["row"] == "case1"
+    r = res["rules"]  # the planted act effect sits in 2 of 5 wordings, so H3 is weak with or without the label
+    assert res["grades"]["H3"] == "weak" == an.grade_h3(r["changes"], r["control_clean"], r["holds_across_rewording"])
+    md = an.render_md(res)
+    assert "Clear but tiny change" in md and "surely under 15 points out of 100" in md
+    assert "surely under 1 point " not in md
+
+
+def test_no_size_label_without_a_change_and_e_gets_its_own():
+    res = run(make_rows({("self", "B@1"): {"say": 3}, ("self", "E"): {"act": 0.1}}, n=400, avoid_base=8))
+    assert res["rules"]["tiny"] == {"say_bad": False, "avoid": None, "e_act": True}
+    assert "erasing everywhere (E)" in an.render_md(res)
+    assert "Clear but tiny" not in an.render_md(run(make_rows(BOTH)))
+
+
 def test_dose_response_no_when_b_and_c_grow_together():
     grow = {}
     for d, say, act in ((1.0, 2, 0.2), (1.5, 3, 0.4), (2.0, 4, 0.6)):

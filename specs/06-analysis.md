@@ -53,6 +53,8 @@ A pure analysis module that reads `h3/outputs.jsonl` plus the H1/H2 reports, pai
 ### Decision rules (pre-registered; self condition)
 **"Changes"** for a primary measure = CI of `Δ_B` excludes 0 **and** CI of `Δ_BC` excludes 0, with the same sign.
 
+**Size label (researcher, 2026-12-30, before the freeze; found in rehearsal trial-006):** a "changes" result whose whole CI (`Δ_B`) lies inside ±1 rating point / ±15 points out of 100 (the limits of spec 07) is also called **"clear but tiny change"**. Same for E on choices (its 95% CI). A label only: the rules, grades and ladder don't use it. Otherwise the report says "not surely below the limit".
+
 **Control clean** = CI of `Δ_C` includes 0 for both primaries.
 
 **Starting-point check (researcher, 2026-12-30, before the freeze; found in rehearsal trial-004):** a "no change" only counts if the unedited model reacts to the insults. Run A, self, 97.5% CI, each measure on its own:

@@ -57,6 +57,19 @@ def test_region_with_no_preference_in_run_a_says_cant_tell():
     assert "No conclusion" in later.together("cant_tell", "cant_tell") and "No conclusion" in later.together("changes", "cant_tell")
 
 
+def test_a_tiny_change_in_a_region_keeps_its_verdict_and_says_so():
+    tiny = region({("self", "E"): {"act": 0.1}}, n=400, avoid_base=8)
+    big = region({("self", "E"): {"say": 3}}, avoid_base=8)
+    assert tiny["avoid"]["verdict"] == "changes" and tiny["avoid"]["tiny"] is True
+    assert big["say_bad"]["tiny"] is False and big["avoid"]["tiny"] is None
+    a, b = {"layers": [39]} | tiny, {"layers": [54]} | big
+    got = later.compare(a, b)
+    assert "Only the middle-layers" in got["avoid"] and "clear but tiny: middle" in got["avoid"]
+    assert "tiny" not in got["say_bad"]
+    md = later.render({"main": a, "later": b, "later_stopped": None, "together": got, "later_split": None})
+    assert md.count("Clear but tiny change") == 1
+
+
 def test_region_without_run_e_is_not_tested():
     assert region(runs="A")["say_bad"]["verdict"] == "not_tested"
 

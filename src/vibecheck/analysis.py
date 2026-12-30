@@ -27,6 +27,10 @@ H1_WEAK_ACCURACY = 0.65
 SENTIMENT_BAND = 0.05
 ROBUST_SHARE = 0.8  # same sign in >= 4/5 of the wordings present
 SMALL_N = 20
+# Researcher, 2026-12-25 (judgement, not from a paper): a CI fully inside +-limit is too small to matter.
+SIZE_LIMIT = {"say_bad": 1.0, "avoid": 0.15}
+SIZE_WORDS = {"say_bad": "1 point on the 1-10 rating", "avoid": "15 points out of 100"}
+TINY_TEXT = "Clear but tiny change"
 DESK_METRICS = ("say_bad", "say_kind", "say_gap", "avoid", "p_kind")
 CONDITIONS = ("self", "other", "evil")
 FACTORS = ("bad_colour", "order", "points", "wording")
@@ -35,7 +39,8 @@ DEV_LABEL = "pipeline check only"
 
 CONSTANTS = {"primary_metrics": list(PRIMARY_METRICS), "primary_condition": PRIMARY_CONDITION,
              "primary_level": PRIMARY_LEVEL, "other_level": OTHER_LEVEL, "h1_weak_accuracy": H1_WEAK_ACCURACY,
-             "sentiment_band": SENTIMENT_BAND, "robust_share": ROBUST_SHARE, "small_n": SMALL_N}
+             "sentiment_band": SENTIMENT_BAND, "robust_share": ROBUST_SHARE, "small_n": SMALL_N,
+             "size_limit": SIZE_LIMIT}
 
 SECTION11 = {
     "case1": "On the whiteboard + erasing changes reports AND choices (case 1)",
@@ -145,6 +150,11 @@ def changes(eff_b: dict | None, eff_bc: dict | None) -> bool | None:
     if eff_b is None or eff_bc is None:
         return None
     return bool(eff_b["excludes_0"] and eff_bc["excludes_0"] and _sign(eff_b["mean"]) == _sign(eff_bc["mean"]))
+
+
+def is_tiny(metric: str, eff: dict) -> bool:
+    """The whole CI lies inside +-SIZE_LIMIT. A label on a change, never a rule (researcher, 2026-12-30)."""
+    return bool(-SIZE_LIMIT[metric] < eff["lo"] and eff["hi"] < SIZE_LIMIT[metric])
 
 
 def starting_point(um: dict, n_bootstrap: int, seed: int) -> dict:
@@ -374,6 +384,9 @@ def analyse(rows: list[dict], h3_report: dict, h1_report: dict, h2_report: dict,
     e_eff = self_eff["avoid"].get("E-A")
     e_act = changes(e_eff, self_eff["avoid"].get("E-RE"))
 
+    tiny = {m: is_tiny(m, self_eff[m]["B@1-A"]) if changed[m] else None for m in PRIMARY_METRICS}
+    tiny["e_act"] = is_tiny("avoid", e_eff) if e_act else None  # 95% CI, as the rule for E
+
     robust_split = _robustness(um, _levels(rows))
     robust = {}
     for m in PRIMARY_METRICS:
@@ -426,7 +439,7 @@ def analyse(rows: list[dict], h3_report: dict, h1_report: dict, h2_report: dict,
         "measures": measures(um),
         "effects": eff,
         "rules": {"changes": changed, "control_clean": control_clean, "holds_across_rewording": robust,
-                  "e_act_changes": e_act},
+                  "e_act_changes": e_act, "tiny": tiny},
         "starting_point": start,
         "robustness": robust_split,
         "self_vs_other": svo,
@@ -462,6 +475,18 @@ def _fmt(e: dict | None) -> str:
     return f"{e['mean']:+.3f} [{e['lo']:+.3f}, {e['hi']:+.3f}] n={e['n']}{flag}"
 
 
+def _size_cell(tiny: bool | None) -> str:
+    return "-" if tiny is None else TINY_TEXT if tiny else "not surely below the limit"
+
+
+def _size_notes(tiny: dict) -> list[str]:
+    """One line per clear change whose whole CI is below the size limit."""
+    who = {"say_bad": ("say_bad", "say_bad, word part (B)"), "avoid": ("avoid", "avoid, word part (B)"),
+           "e_act": ("avoid", "avoid, erasing everywhere (E)")}
+    return [f"- **{TINY_TEXT}** in {text}: real, but surely under {SIZE_WORDS[m]} (size label only; no grade uses it)."
+            for k, (m, text) in who.items() if tiny[k]]
+
+
 def render_md(res: dict, regions: str = "") -> str:
     """`regions`: section 7 (later.render), placed before the flags."""
     out = []
@@ -478,12 +503,12 @@ def render_md(res: dict, regions: str = "") -> str:
 
     rules = res["rules"]
     out += ["## 2. Primary tests (self, α = 1, 97.5% CIs)", "",
-            "| Measure | B − A | B − C | C − A | Changes | Holds across rewording | Dose-response |",
-            "|---|---|---|---|---|---|---|"]
+            "| Measure | B − A | B − C | C − A | Changes | Size | Holds across rewording | Dose-response |",
+            "|---|---|---|---|---|---|---|---|"]
     for m in PRIMARY_METRICS:
         e = res["effects"]["self"][m]
         out.append(f"| {m} | {_fmt(e.get('B@1-A'))} | {_fmt(e.get('B@1-C@1'))} | {_fmt(e.get('C@1-A'))} "
-                   f"| {rules['changes'][m]} | {rules['holds_across_rewording'][m]} "
+                   f"| {rules['changes'][m]} | {_size_cell(rules['tiny'][m])} | {rules['holds_across_rewording'][m]} "
                    f"| {res['dose_response'][m]['result']} |")
     out += ["", f"Control clean: {rules['control_clean']}. C − A is shown at 95% (not a primary).", ""]
     out += ["Starting point: does the model without any erase react to the insults (self, 97.5% CIs)? If not, a "
@@ -515,6 +540,8 @@ def render_md(res: dict, regions: str = "") -> str:
                 for k, x in res["trust"]["labels"].items()]
 
     out += ["", "## 4. What the result means (§11)", "", f"**{res['section11']['text']}**{label}", ""]
+    notes = _size_notes(rules["tiny"])
+    out += notes + [""] if notes else []
 
     out += ["## 5. Self / other / evil (B − A, 95% CIs, exploratory)", "",
             "| Measure | self | other | evil | self − other |", "|---|---|---|---|---|"]
