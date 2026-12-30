@@ -548,6 +548,18 @@ def test_a_clear_but_tiny_change_is_labelled_and_changes_no_rule_or_grade():
     assert "surely under 1 point " not in md
 
 
+def test_report_shows_how_close_h2_was_and_its_words():
+    h2 = {"grading": {"grade": "strong", "layer": 39, "r2_valence": 0.195, "null_p95": 0.192, "r2_control": 0.158},
+          "layers": {"39": {"valence": {"tokens": [" delightful", "a|b", "x\ny"]}}}}
+    res = an.analyse(make_rows(BOTH), h3_report=h3_report(), h1_report=H1_PASS, h2_report=h2,
+                     n_bootstrap=N_BOOT, seed=SEED, dev=False)
+    assert res["grades"]["H2"] == "strong"
+    md = an.render_md(res)
+    assert "19.5% vs 19.2% for random directions" in md and "15.8% for the control" in md
+    assert "`' delightful'`, `'a|b'`, `'x\\ny'`" in md
+    assert "for random directions" not in an.render_md(run(make_rows(BOTH)))  # report without the numbers
+
+
 def test_no_size_label_without_a_change_and_e_gets_its_own():
     res = run(make_rows({("self", "B@1"): {"say": 3}, ("self", "E"): {"act": 0.1}}, n=400, avoid_base=8))
     assert res["rules"]["tiny"] == {"say_bad": False, "avoid": None, "e_act": True}

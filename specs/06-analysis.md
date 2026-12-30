@@ -99,6 +99,8 @@ If H2 = against but B still changes something, the row is reported with a flag "
 | H2 | spec 04 "strong" | spec 04 "partial" | spec 04 "against" |
 | H3 | ≥ 1 primary "changes", control clean, holds across rewording | ≥ 1 primary "changes" but control not clean or not robust | no primary changes, and both have a starting point (else **"can't tell"**, ladder Low) |
 
+**Next to the H2 grade (researcher, 2026-12-30):** the report always prints R²_J of valence, the random directions' 95th percentile, R²_J of the control, and the words of the word part, so a narrow "strong" is visible. No grade uses it.
+
 **§13 ladder:**
 | Level | Rule |
 |---|---|

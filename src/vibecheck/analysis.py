@@ -288,6 +288,15 @@ def grade_h2(h2_report: dict) -> str:
     return {"strong": "strong", "partial": "weak", "against": "against"}[h2_report["grading"]["grade"]]
 
 
+def h2_detail(h2_report: dict) -> dict | None:
+    """How close H2 was, and the words of the word part, at the graded layer. Shown next to the grade, never a rule."""
+    g = h2_report["grading"]
+    if "r2_valence" not in g:
+        return None
+    return {k: g[k] for k in ("layer", "r2_valence", "null_p95", "r2_control")} | {
+        "tokens": h2_report["layers"][str(g["layer"])]["valence"]["tokens"]}
+
+
 def grade_h3(changed: dict, control_clean: bool | None, robust: dict, reacts: bool = True) -> str:
     """`reacts`: run A reacts to the insults in both primaries; else nothing changing isn't evidence against."""
     if any(v is None for v in changed.values()):
@@ -450,6 +459,7 @@ def analyse(rows: list[dict], h3_report: dict, h1_report: dict, h2_report: dict,
         "d_control": h3_report.get("d_control"),
         "trust": h3_report.get("trust"),
         "grades": grades,
+        "h2_detail": h2_detail(h2_report),
         "section11": {"row": row, "text": SECTION11[row], "label": label},
         "ladder": {"level": level, "label": label, "both_primaries_change": both, "self_specific": svo["self_specific"]},
     }
@@ -499,6 +509,11 @@ def render_md(res: dict, regions: str = "") -> str:
 
     out += ["## 1. Grades", "", "| Hypothesis | Grade |", "|---|---|"]
     out += [f"| {h} | {g} |" for h, g in res["grades"].items()]
+    h2 = res["h2_detail"]
+    if h2:
+        out += ["", f"H2 ({res['grades']['H2']}), layer {h2['layer']}: the word part explains {h2['r2_valence']:.1%} vs "
+                f"{h2['null_p95']:.1%} for random directions (95th percentile) and {h2['r2_control']:.1%} for the control.",
+                "", "Its words: " + (", ".join(f"`{t!r}`" for t in h2["tokens"]) or "none") + "."]
     out += ["", f"Evidence ladder (§13): **{res['ladder']['level']}**{label}", ""]
 
     rules = res["rules"]
