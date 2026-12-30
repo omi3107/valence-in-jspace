@@ -41,4 +41,4 @@ The real experiment, one stage at a time in order: `data` → `h1` → `h2` → 
 - 2026-12-29: J++ loader and config done (main-003). Still to code before the freeze: 3 random erases matched to E, D's size control, middle-layer check.
 - 2026-12-29 (researcher): trust checks for B and D, RE and RD coded and tested (spec 05). Still open before the freeze: erase layers in the config (with `band.erase_score`, new run_id), later check on 54-57 (plan rewrite and code).
 - 2026-12-29 (researcher: "Yes to all"): config set to **main-004** with the erase layers (39–45 main, 54–57 later), all 19 PROPOSED numbers kept. Later check planned again (spec 07) and coded as stages `later` and `later_split`. Left before the main run: the freeze (researcher only), then `download` once under main-004.
-- 2026-12-30 (researcher: "Yes, freeze it"): **main-004 frozen**, config hash `None`. Next: main run in January, each paid call with the researcher's OK.
+- 2026-12-30 (researcher: "Yes, freeze it"): **main-004 frozen**, config hash `5fc80e59169169f7ffc862d631d45df45ab6682e15ac8c0addb4c2100dc2166f`. Next: main run in January, each paid call with the researcher's OK.
