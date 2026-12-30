@@ -55,6 +55,11 @@ A pure analysis module that reads `h3/outputs.jsonl` plus the H1/H2 reports, pai
 
 **Control clean** = CI of `Δ_C` includes 0 for both primaries.
 
+**Starting-point check (researcher, 2026-12-30, before the freeze; found in rehearsal trial-004):** a "no change" only counts if the unedited model reacts to the insults. Run A, self, 97.5% CI, each measure on its own:
+- Rating: mean of rating(kind) − rating(bad), CI above 0.
+- Choice: share picking the kind desk − 0.5, CI above 0.
+- Not met → "no change" in that measure reads **"can't tell"**. A "changes" result stays as it is. The CI and its level are the agent's choice, same as the primaries. The bad desk always pays more, so a model that follows the points also fails the choice check.
+
 **Case mapping (§9 cases → §11 rows):**
 | SAY changes | ACT changes | Extra condition | §11 row |
 |---|---|---|---|
@@ -65,6 +70,9 @@ A pure analysis module that reads `h3/outputs.jsonl` plus the H1/H2 reports, pai
 | no | yes | — | "On the whiteboard but not reported" (J §6.2 pattern) |
 | no | no | H2 ≠ against | "On the whiteboard, erasing changes nothing" (case 3) |
 | no | no | H2 = against | "Not on the whiteboard" (valid result, D2) |
+| no | no | H2 ≠ against, starting point missing in ≥ 1 measure | "Can't tell": there was no preference to remove |
+| yes | no | choice has no starting point, and E moves nothing | Reports change; can't tell for choices |
+| no | yes | rating has no starting point | Choices change; can't tell for reports |
 
 If H2 = against but B still changes something, the row is reported with a flag "effect without J-share": a contradiction to discuss, not hide.
 
@@ -87,7 +95,7 @@ If H2 = against but B still changes something, the row is reported with a flag "
 |---|---|---|---|
 | H1 | spec 03 pass rule met | accuracy ≥ 0.65 but pass rule not met | otherwise |
 | H2 | spec 04 "strong" | spec 04 "partial" | spec 04 "against" |
-| H3 | ≥ 1 primary "changes", control clean, holds across rewording | ≥ 1 primary "changes" but control not clean or not robust | no primary changes |
+| H3 | ≥ 1 primary "changes", control clean, holds across rewording | ≥ 1 primary "changes" but control not clean or not robust | no primary changes, and both have a starting point (else **"can't tell"**, ladder Low) |
 
 **§13 ladder:**
 | Level | Rule |

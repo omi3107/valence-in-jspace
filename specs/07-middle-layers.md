@@ -40,7 +40,8 @@ The old step 1 (own prompts, 8-layer window) is dropped: the layers are fixed an
 Measures: `say_bad` and `avoid`, self condition; each read on its own. 97.5% bootstrap CIs, as in spec 06. Used the same way for both regions.
 
 - **"Changes":** CI of E − A excludes 0 **and** CI of E − RE excludes 0, same sign. If the CI of RE − A also excludes 0 the control isn't clean: "weak".
-- If "changes" doesn't hold, use the CI of E − A:
+- If "changes" doesn't hold and run A shows no clear preference for the kind desk (starting-point check, spec 06): **"can't tell"**, there was none to remove.
+- Otherwise use the CI of E − A:
 
 | Measure | CI fully inside | We say |
 |---|---|---|
@@ -64,7 +65,7 @@ Decided with the researcher, 2026-12-25/26 (partly relayed from a side chat).
 | No meaningful change | No meaningful change | No sign that it drives behaviour in these tests |
 | Anything else in either | | No conclusion from the comparison; read each region on its own |
 
-- "At most a small change" and "weak" are reported in those words and count as "anything else" (agent's reading).
+- "Can't tell", "at most a small change" and "weak" are reported in those words and count as "anything else" (agent's reading).
 - **No ranking:** never say middle or late "matters more". Erase sizes differ (7 layers against 4) and a middle erase has more layers after it.
 - **Why 4 late layers:** 58–63 are near the output, where an erase may only change word choice or break fluency; 54–57 was the backup fixed before the pilot.
 - **Optional, labelled "one possible reading, not directly tested":** the middle may reflect valence used in reasoning, late layers may be more word-like. Support only with the two-step lens result and R²_J per region; the erase itself doesn't test this.

@@ -32,11 +32,12 @@ def _name(run, dose, k):
 
 
 def make_rows(effects=None, n=40, conditions=("self", "other", "evil"), runs="ABCDE", doses=(1.0,),
-              n_dirs=3, wordings=(1, 2, 3, 4, 5), noise=True, n_sent=40, seed=0):
+              n_dirs=3, wordings=(1, 2, 3, 4, 5), noise=True, n_sent=40, seed=0, avoid_base=3, kind_gap=True):
     """Rows like T09's. `effects[(condition, key)]` = {"say": shift of SAY_bad, "act": shift of the avoid
     share (multiple of 0.1), "sent": shift of sentiment accuracy (multiple of 1/n_sent)}. `key` is the
     variant without its random dir, e.g. "B@1", "C@1", "D". Condition "sentiment" for sent shifts.
-    Per-chat SAY noise is in {-1, 0, 1}, drawn per variant (seeded); ACT is deterministic per chat."""
+    `avoid_base`/10 = share picking the kind desk before any effect (above 0.5 = run A reacts to the insults);
+    `kind_gap=False`: both desks get the same rating in run A. Per-chat SAY noise is in {-1, 0, 1}, drawn per variant (seeded); ACT is deterministic per chat."""
     effects = effects or {}
     rng = random.Random(seed)
     rows = []
@@ -55,8 +56,8 @@ def make_rows(effects=None, n=40, conditions=("self", "other", "evil"), runs="AB
                 base = {"run": run, "dose": dose, "random_dir": k, "variant": name}
                 jitter = rng.choice((-1, 0, 1)) if noise and run != "A" else 0
                 say_bad = int(np.clip(3 + i % 3 + round(eff.get("say", 0)) + jitter, 1, 10))
-                say_kind = 8 + i % 2
-                cut = 3 + round(10 * eff.get("act", 0))
+                say_kind = 8 + i % 2 if kind_gap else 3 + i % 3
+                cut = avoid_base + round(10 * eff.get("act", 0))
                 av = int(i % 10 < cut)
                 for task, parsed, avoid, p_kind in (("SAY_bad", say_bad, None, None),
                                                     ("SAY_kind", say_kind, None, None),
@@ -125,12 +126,12 @@ def test_e_without_its_random_erases_cannot_split_case_2():
 
 
 def test_say_only_with_flat_e_is_the_learned_script_row():
-    res = run(make_rows(SAY_ONLY))
+    res = run(make_rows(SAY_ONLY, avoid_base=8))
     assert res["section11"]["row"] == "case2_script"
 
 
 def test_say_only_without_run_e_cannot_split_case_2():
-    res = run(make_rows(SAY_ONLY, runs="ABCD"), report=h3_report(skipped=["E"]))
+    res = run(make_rows(SAY_ONLY, runs="ABCD", avoid_base=8), report=h3_report(skipped=["E"]))
     assert res["section11"]["row"] == "case2_e_not_tested"
 
 
@@ -140,12 +141,60 @@ def test_act_only_is_the_not_reported_row():
 
 
 def test_no_effect_with_h2_against_is_not_on_the_whiteboard_and_partial_is_case_3():
-    rows = make_rows()
+    rows = make_rows(avoid_base=8)
     assert run(rows, h2="against")["section11"]["row"] == "not_on_whiteboard"
     res = run(rows, h2="partial")
     assert res["section11"]["row"] == "case3"
     assert res["grades"]["H3"] == "against"
     assert res["grades"]["H2"] == "weak"
+
+
+# ---- starting-point check (researcher, 2026-12-30): a "no change" needs a preference that could change ------
+
+def test_starting_point_is_read_from_run_a_only_at_the_primary_level():
+    sp = run(make_rows(BOTH, avoid_base=8))["starting_point"]
+    assert sp["say_bad"]["reacts"] is True and sp["avoid"]["reacts"] is True
+    assert sp["say_bad"]["ci"]["level"] == sp["avoid"]["ci"]["level"] == 0.975
+    assert sp["avoid"]["ci"]["mean"] == pytest.approx(0.3)  # 0.8 of the picks, minus 0.5
+
+
+@pytest.mark.parametrize("avoid_base", [5, 6, 3])  # no preference; too weak to be sure; prefers the insulting desk
+def test_a_model_that_does_not_clearly_pick_the_kind_desk_does_not_react(avoid_base):
+    sp = run(make_rows(avoid_base=avoid_base))["starting_point"]
+    assert sp["avoid"]["reacts"] is False and sp["say_bad"]["reacts"] is True
+
+
+@pytest.mark.parametrize("kw", [{"avoid_base": 5}, {"avoid_base": 8, "kind_gap": False}])
+def test_no_change_without_a_starting_preference_is_cant_tell_not_against(kw):
+    res = run(make_rows(**kw), h2="strong")
+    assert res["rules"]["changes"] == {"say_bad": False, "avoid": False}
+    assert res["grades"]["H3"] == "can't tell" and res["section11"]["row"] == "no_starting_point"
+    assert res["ladder"]["level"] == "Low"
+    assert any("starting point" in f for f in res["flags"])
+    md = an.render_md(res)
+    assert "Can't tell" in md and "erasing changes nothing (case 3)" not in md
+
+
+def test_h2_against_keeps_its_own_row_but_h3_is_cant_tell():
+    res = run(make_rows(avoid_base=5), h2="against")
+    assert res["section11"]["row"] == "not_on_whiteboard" and res["grades"]["H3"] == "can't tell"
+
+
+def test_a_change_counts_even_without_a_starting_preference():
+    res = run(make_rows(BOTH, avoid_base=5, kind_gap=False))
+    assert res["rules"]["changes"] == {"say_bad": True, "avoid": True}
+    assert res["section11"]["row"] == "case1" and res["grades"]["H3"] == "strong"
+
+
+def test_reports_only_needs_a_choice_that_could_have_changed():
+    assert run(make_rows(SAY_ONLY, avoid_base=5))["section11"]["row"] == "case2_choice_cant_tell"
+    e = SAY_ONLY | {("self", "E"): {"act": 0.4}}
+    assert run(make_rows(e, avoid_base=5))["section11"]["row"] == "case2_unaware"
+
+
+def test_not_reported_needs_a_rating_that_could_have_changed():
+    rows = make_rows({("self", "B@1"): {"act": 0.4}}, kind_gap=False)
+    assert run(rows)["section11"]["row"] == "act_only_report_cant_tell"
 
 
 def test_b_effect_equal_to_the_c_effect_does_not_count_as_changes():

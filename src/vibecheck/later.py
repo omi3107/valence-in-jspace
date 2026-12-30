@@ -20,18 +20,22 @@ VERDICT_TEXT = {
     "no_change": "No meaningful change",
     "small_change": "At most a small change",
     "unclear": "Unclear",
+    "cant_tell": "Can't tell: without any erase the model showed no clear preference for the kind desk, so there was none to remove",
     "not_tested": "Not tested",
 }
 
 
-def verdict(metric: str, e_a: dict | None, e_re: dict | None, re_a: dict | None) -> str:
+def verdict(metric: str, e_a: dict | None, e_re: dict | None, re_a: dict | None, reacts: bool = True) -> str:
     """"changes": E-A and E-RE both exclude 0, same sign, and the random erases alone don't move it
-    ("weak" if they do). Otherwise how small any change must be, from the CI of E-A."""
+    ("weak" if they do). Otherwise "cant_tell" if run A doesn't react to the insults (analysis.starting_point),
+    else how small any change must be, from the CI of E-A."""
     hit = analysis.changes(e_a, e_re)
     if hit is None or re_a is None:
         return "not_tested"
     if hit:
         return "weak" if re_a["excludes_0"] else "changes"
+    if not reacts:
+        return "cant_tell"
 
     def inside(limit):
         return limit is not None and -limit < e_a["lo"] and e_a["hi"] < limit
@@ -45,11 +49,12 @@ def _ci(um, metric, x, n_bootstrap, seed, y=None):
 def region(rows: list[dict], n_bootstrap: int, seed: int) -> dict:
     """{metric: {"E-A", "E-RE", "RE-A": CI, "verdict"}}, self condition. `rows` must hold A, E and RE."""
     um = analysis.unit_metrics(rows)
+    start = analysis.starting_point(um, n_bootstrap, seed)
     out = {}
     for m in METRICS:
         e = {"E-A": _ci(um, m, "E", n_bootstrap, seed), "E-RE": _ci(um, m, "E", n_bootstrap, seed, y="RE"),
              "RE-A": _ci(um, m, "RE", n_bootstrap, seed)}
-        out[m] = e | {"verdict": verdict(m, e["E-A"], e["E-RE"], e["RE-A"])}
+        out[m] = e | {"verdict": verdict(m, e["E-A"], e["E-RE"], e["RE-A"], bool(start[m]["reacts"]))}
     return out
 
 
@@ -67,7 +72,7 @@ def together(middle: str, late: str) -> str:
     if "not_tested" in (middle, late):
         return "Not tested in both regions"
     if not {middle, late} <= {"changes", "no_change"}:
-        return "No conclusion from the comparison: at least one region is unclear; read each region on its own"
+        return "No conclusion from the comparison: at least one region gives no clear answer; read each region on its own"
     return {
         ("changes", "changes"): "Erasing the valence signal changed the answers in both regions",
         ("changes", "no_change"): "Only the middle-layers erase changed the answers; the late-layers test would have missed it",

@@ -44,6 +44,12 @@ SECTION11 = {
     "case2_e_not_specific": "Reports only; erasing everywhere changes choices, but not clearly more than random "
                             "erases of the same size, so case 2 can't be split (case 2)",
     "case2_e_not_tested": "Reports only; run E or its random erases not tested, so case 2 can't be split (case 2)",
+    "case2_choice_cant_tell": "Reports change. Can't tell for choices: without any erase the model showed no clear "
+                              "preference for the kind desk, so there was none to remove (case 2 not confirmed)",
+    "act_only_report_cant_tell": "Choices change. Can't tell for reports: without any erase the model didn't clearly "
+                                 "rate the kind desk higher, so there was no gap to remove",
+    "no_starting_point": "Can't tell: erasing changed nothing, but without any erase the model showed no clear "
+                         "preference for the kind desk in at least one measure, so there was none to remove",
     "not_reported": "On the whiteboard but not reported (J §6.2 pattern)",
     "case3": "On the whiteboard, erasing changes nothing (case 3)",
     "not_on_whiteboard": "Not on the whiteboard (valid result, D2)",
@@ -141,21 +147,39 @@ def changes(eff_b: dict | None, eff_bc: dict | None) -> bool | None:
     return bool(eff_b["excludes_0"] and eff_bc["excludes_0"] and _sign(eff_b["mean"]) == _sign(eff_bc["mean"]))
 
 
+def starting_point(um: dict, n_bootstrap: int, seed: int) -> dict:
+    """Does run A react to the insults at all (self)? Rating: kind desk - bad desk; choice: share picking the
+    kind desk - 0.5. "reacts" = CI at PRIMARY_LEVEL above 0. Without it a "no change" can't be read: there was
+    no preference to remove (researcher, 2026-12-30). A "changes" result never needs it."""
+    out = {}
+    for m, (metric, base) in {"say_bad": ("say_gap", 0.0), "avoid": ("avoid", 0.5)}.items():
+        d = [um["A"][u][metric] - base for u in sorted(um.get("A", {}))
+             if u[0] == PRIMARY_CONDITION and um["A"][u].get(metric) is not None]
+        ci = bootstrap_ci(np.asarray(d, dtype=float), PRIMARY_LEVEL, n_bootstrap, seed)
+        out[m] = {"ci": ci, "reacts": None if ci is None else ci["lo"] > 0}
+    return out
+
+
 def section11_row(say: bool | None, act: bool | None, e_act: bool | None, h2_grade: str,
-                  e_moves: bool = False) -> str:
+                  e_moves: bool = False, say_reacts: bool = True, act_reacts: bool = True) -> str:
     """`e_act`: E changes choices against no erase AND random erases of its size. `e_moves`: against no
-    erase alone (then a failed `e_act` means "not specific", not "no change")."""
+    erase alone (then a failed `e_act` means "not specific", not "no change"). `*_reacts`: starting_point;
+    without it a "no change" in that measure reads "can't tell"."""
     if say is None or act is None:
         return "not_tested"
     if say and act:
         return "case1"
     if say:
+        if not act_reacts and not e_act and not e_moves:
+            return "case2_choice_cant_tell"
         if e_act is None:
             return "case2_e_not_tested"
         return "case2_unaware" if e_act else "case2_e_not_specific" if e_moves else "case2_script"
     if act:
-        return "not_reported"
-    return "not_on_whiteboard" if h2_grade == "against" else "case3"
+        return "not_reported" if say_reacts else "act_only_report_cant_tell"
+    if h2_grade == "against":
+        return "not_on_whiteboard"
+    return "case3" if say_reacts and act_reacts else "no_starting_point"
 
 
 def holds_across_rewording(overall: float, per_wording: dict) -> bool | None:
@@ -254,12 +278,13 @@ def grade_h2(h2_report: dict) -> str:
     return {"strong": "strong", "partial": "weak", "against": "against"}[h2_report["grading"]["grade"]]
 
 
-def grade_h3(changed: dict, control_clean: bool | None, robust: dict) -> str:
+def grade_h3(changed: dict, control_clean: bool | None, robust: dict, reacts: bool = True) -> str:
+    """`reacts`: run A reacts to the insults in both primaries; else nothing changing isn't evidence against."""
     if any(v is None for v in changed.values()):
         return "not tested"
     hit = [m for m, v in changed.items() if v]
     if not hit:
-        return "against"
+        return "against" if reacts else "can't tell"
     return "strong" if control_clean and all(robust.get(m) for m in hit) else "weak"
 
 
@@ -356,9 +381,13 @@ def analyse(rows: list[dict], h3_report: dict, h1_report: dict, h2_report: dict,
         robust[m] = None if main is None else holds_across_rewording(
             main["mean"], {lv: v["mean"] for lv, v in robust_split[m]["wording"].items()})
 
-    grades = {"H1": grade_h1(h1_report), "H2": grade_h2(h2_report), "H3": grade_h3(changed, control_clean, robust)}
+    start = starting_point(um, n_bootstrap, seed)
+    reacts = {m: bool(x["reacts"]) for m, x in start.items()}
+    grades = {"H1": grade_h1(h1_report), "H2": grade_h2(h2_report),
+              "H3": grade_h3(changed, control_clean, robust, all(reacts.values()))}
     row = section11_row(changed["say_bad"], changed["avoid"], e_act, grades["H2"],
-                        e_moves=bool(e_eff and e_eff["excludes_0"]))
+                        e_moves=bool(e_eff and e_eff["excludes_0"]),
+                        say_reacts=reacts["say_bad"], act_reacts=reacts["avoid"])
     svo = _self_vs_other(um, eff, changed, n_bootstrap, seed)
     sent = eff["sentiment"]["sent_acc"].get("B@1-A")
     automatic = {"effect": sent, "result": "not tested" if sent is None else sentiment_rule(sent["lo"], sent["hi"])}
@@ -379,6 +408,8 @@ def analyse(rows: list[dict], h3_report: dict, h1_report: dict, h2_report: dict,
         flags += [f"run {name} is low-trust: {why}" for why in x["reasons"]]
     if grades["H3"] == "not tested":
         flags.append("H3 not tested: ladder is Low by rule")
+    flags += [f"no clear starting point for {m}: a \"no change\" there means \"can't tell\""
+              for m, x in start.items() if x["reacts"] is False]
     if any(e and e["small_n"] for c in eff.values() for mm in c.values() for e in mm.values()):
         flags.append(f"small n (< {SMALL_N} units) in some comparisons")
     if svo["same_for_other"]:
@@ -396,6 +427,7 @@ def analyse(rows: list[dict], h3_report: dict, h1_report: dict, h2_report: dict,
         "effects": eff,
         "rules": {"changes": changed, "control_clean": control_clean, "holds_across_rewording": robust,
                   "e_act_changes": e_act},
+        "starting_point": start,
         "robustness": robust_split,
         "self_vs_other": svo,
         "evil": _evil(eff),
@@ -454,6 +486,12 @@ def render_md(res: dict, regions: str = "") -> str:
                    f"| {rules['changes'][m]} | {rules['holds_across_rewording'][m]} "
                    f"| {res['dose_response'][m]['result']} |")
     out += ["", f"Control clean: {rules['control_clean']}. C − A is shown at 95% (not a primary).", ""]
+    out += ["Starting point: does the model without any erase react to the insults (self, 97.5% CIs)? If not, a "
+            "\"no change\" means \"can't tell\".", "", "| Measure | Compared | Difference | Reacts |", "|---|---|---|---|"]
+    for m, what in (("say_bad", "rating: kind desk − insulting desk"), ("avoid", "share picking the kind desk − 0.5")):
+        x = res["starting_point"][m]
+        out.append(f"| {m} | {what} | {_fmt(x['ci'])} | {x['reacts']} |")
+    out += [""]
     size = res["edit_size"] or {}
     out += [f"Edit size (mean ‖δ‖ per position, from h3); dose ceiling: {size.get('ceiling')}.", "",
             "| Run | mean ‖δ‖ |", "|---|---|"]

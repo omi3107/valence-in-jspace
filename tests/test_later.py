@@ -40,9 +40,21 @@ def test_verdict_follows_the_fixed_limits(metric, e_a, e_re, re_a, expected):
 
 
 def test_region_reads_planted_effects_at_the_primary_level():
-    got = region({("self", "E"): {"say": 3}})
+    got = region({("self", "E"): {"say": 3}}, avoid_base=8)
     assert got["say_bad"]["verdict"] == "changes" and got["avoid"]["verdict"] == "no_change"
     assert got["say_bad"]["E-A"]["level"] == 0.975 and got["say_bad"]["E-RE"]["level"] == 0.975
+
+
+@pytest.mark.parametrize("e_a, expected", [(ci(-0.1, 0.1), "cant_tell"), (ci(-0.3, 0.1), "cant_tell"), (ci(0.1, 0.3), "changes")])
+def test_no_change_needs_a_starting_preference_but_a_change_does_not(e_a, expected):
+    e_re = ci(0.1, 0.3) if expected == "changes" else ci(-0.1, 0.1)
+    assert later.verdict("avoid", e_a, e_re, ci(-0.1, 0.1), reacts=False) == expected
+
+
+def test_region_with_no_preference_in_run_a_says_cant_tell():
+    got = region(avoid_base=5)
+    assert got["avoid"]["verdict"] == "cant_tell" and got["say_bad"]["verdict"] != "cant_tell"
+    assert "No conclusion" in later.together("cant_tell", "cant_tell") and "No conclusion" in later.together("changes", "cant_tell")
 
 
 def test_region_without_run_e_is_not_tested():
